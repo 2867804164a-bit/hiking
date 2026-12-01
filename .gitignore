@@ -1,0 +1,19 @@
+# 本地运行环境与二进制程序（请放到 GitHub Releases，不要提交到源码分支）
+Trailpack.exe
+Trailpack.exe.config
+*.dll
+connector.tar.xz
+*.cmd
+assets.zip
+licenses/
+
+# 本地数据库与用户上传数据
+data/
+data-internet/
+*.db
+*.sqlite
+
+# 压缩包与系统临时文件
+*.zip
+.DS_Store
+Thumbs.db
