@@ -33,7 +33,7 @@ hiking/
 | **AM** | **UI 与前端交互**：页面排版、配色字体、按钮/弹窗/卡片样式、动画与响应式适配 | `public/index.html`、`public/style.css`、`public/ui.js`、`public/app.js`、各页面渲染模板（`packs.js` / `center.js` / `atlas.js` / `community.js` / `globe.js` 的界面部分） |
 | **JY** | **数据与后端逻辑**：数据库表结构、`/api/*` 接口、GPX/照片解析、审核规则、装备库与路线数据维护 | `business.js`、`public/catalog.json`、`public/routes.json`、`public/photo-sources.json` |
 
-> **协作小约定**：UI 需要新数据时，先由成员 B 在 `business.js` 或 JSON 里加好接口/字段并告知字段名，成员 A 再去前端页面里渲染展示，避免两人同时改同一个 `.js` 文件导致冲突。
+> **协作小约定**：UI 需要新数据时，先由成员 JY 在 `business.js` 或 JSON 里加好接口/字段并告知字段名，成员 AM 再去前端页面里渲染展示，避免两人同时改同一个 `.js` 文件导致冲突。
 
 ## 新手防打架协作流程（GitHub Desktop）
 
