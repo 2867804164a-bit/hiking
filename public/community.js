@@ -4,7 +4,7 @@ const labelStatus={peer:'山友审核中',staff:'待工作人员复核',back:'�
 const steps={经历:'上传 GPX 与现场照片，经两位山友核对后，进入你的经历档案。',路线:'上传 GPX 与现场照片，说明路段和实地日期。山友初审后由工作人员复核。',交通:'写明实地日期、站点、换乘方式与信息来源。山友初审后由工作人员复核。',装备:'上传规格或称重照片，注明重量包含的部件。两位山友通过后加入公共装备库。'};
 const findPost=id=>[...state.posts,...state.mine,state.openPost].find(x=>x?.id===Number(id));
 function postCard(p){
- return `<article class="panel card"><div class="between">${tag(p.kind)}<small>${esc(labelStatus[p.status])}</small></div><h3>${esc(p.title)}</h3><small>${icon('pin')} ${esc(p.region)} · ${esc(p.day)}</small><p>${esc(p.body.slice(0,95))}${p.body.length>95?'…':''}</p><div class="wrap">${p.track?tag((p.track.meters/1000).toFixed(1)+' km'):''}${p.hasPhoto?tag('有现场图'):''}${p.previous?tag('修订稿'):''}</div><div class="between cardfoot actions"><small>${esc(p.author)} · ${p.approvals}/2 初审</small>${button(p.status==='live'?'查看记录':'查看材料','post-open',p.id,'btn small')}</div></article>`;
+ return `<article class="panel card"><div class="between">${tag(p.kind)}<small>${esc(labelStatus[p.status])}</small></div><h3>${esc(p.title)}</h3><small>${icon('pin')} ${esc(p.region)} · ${esc(p.day)}</small><p>${esc(p.body.slice(0,95))}${p.body.length>95?'…':''}</p><div class="wrap">${p.track?tag((p.track.meters/1000).toFixed(1)+' km'):''}${p.hasPhoto?tag('有现场图'):''}${p.previous?tag('修订稿'):''}</div><div class="between cardfoot actions"><small>${summitAvatar(p.uid,p.author)} ${esc(p.author)} · ${p.approvals}/2 初审</small>${button(p.status==='live'?'查看记录':'查看材料','post-open',p.id,'btn small')}</div></article>`;
 }
 function drawField(){
  const records=state.posts.filter(p=>p.kind!=='装备'&&(state.fieldFilter==='全部'||p.kind===state.fieldFilter));
@@ -59,17 +59,19 @@ async function openLinkedPost(id){
  const open=async()=>{try{state.openPost=await api('post?id='+encodeURIComponent(id));postDetail(state.openPost);}catch(e){toast(e.message);}};
  if(state.posts.some(p=>p.id===Number(id))||state.me)await open();else auth('login',open);
 }
-function editProfile(){
- const p=state.me.profile||{},routeId=chosenRouteId||(!state.teamRegion||p.region===state.teamRegion?p.routeId:'')||'',destination=routeById.get(routeId)?.place||state.teamRegion||p.region||'';
- pop('我的组队意向',form(`${field('同行路线',`<select name="routeId">${routeOptions(routeId,'自定目的地，不指定路线')}</select>`)}${field('目的地 / 山域',inp('region',destination,50))}<div class="pair">${field('可出发日期',datebox('start',p.start||today()))}${field('最晚同行日期',datebox('end',p.end||today()))}</div>${field('偏好节奏',sel('pace',p.pace||'匀速',['休闲','匀速','快走']))}${field('同行说明',area('bio',p.bio||'',220))}<div class="notice">开启后，其他山友可以看到你的出行意向、已审经历并发送邀请。</div>`,'开放组队')+(p.region?`<div class="spaced">${button('关闭组队展示','profile-off','','btn')}</div>`:''),async d=>{await api('profile',{...d,enabled:true});close();await reload();toast('组队意向已发布');});
+function editProfile(editing){
+ const rows=state.me.registrations||[];
+ const p=editing||rows.find(p=>chosenRouteId?p.routeId===chosenRouteId:state.teamRegion&&!p.routeId&&p.region===state.teamRegion)||{};
+ const routeId=editing?p.routeId:(chosenRouteId||p.routeId||''),destination=routeById.get(routeId)?.place||(editing?p.region:(state.teamRegion||p.region||''));
+ pop('我的组队意向',form(`${field('同行路线',`<select name="routeId">${routeOptions(routeId,'自定目的地，不指定路线')}</select>`)}${field('目的地 / 山域',inp('region',destination,50))}<div class="pair">${field('可出发日期',datebox('start',p.start||today()))}${field('最晚同行日期',datebox('end',p.end||today()))}</div>${field('偏好节奏',sel('pace',p.pace||'匀速',['休闲','匀速','快走']))}${field('同行说明',area('bio',p.bio||'',220))}<div class="notice">开启后，其他山友可以看到你的出行意向、已审经历并发送邀请。</div>`,'开放组队')+(p.region?`<div class="spaced">${button('取消这条登记','profile-off',JSON.stringify([p.key,p.revision]),'btn')}</div>`:''),async d=>{await api('profile',{...d,enabled:true,editKey:p.key,revision:p.revision||0});close();await reload();toast('组队意向已发布');});
  const routeSelect=modal.querySelector('[name=routeId]'),region=modal.querySelector('[name=region]');
  const sync=()=>{const r=routeById.get(routeSelect.value);region.readOnly=!!r;if(r)region.value=r.place;};routeSelect.onchange=sync;sync();
 }
 actions.profile=()=>signed(editProfile);
-actions['profile-off']=async()=>{await api('profile',{enabled:false});close();await reload();toast('组队展示已关闭');};
+actions['profile-off']=async raw=>{const [key,revision]=JSON.parse(raw);await api('profile',{enabled:false,editKey:key,revision});close();await reload();toast('组队展示已关闭');};
 function personCard(p){
  const profile=p.profile,trips=p.trips;
- return `<article class="panel card member-card"><div class="wrap"><span class="avatar">${esc([...p.name][0])}</span><div><h3>${esc(p.name)}</h3><small>${esc(profile.region)} · ${esc(profile.pace)}${profile.routeId?' · '+esc(routeById.get(profile.routeId)?.name||''):''}</small></div></div><p>${esc(profile.bio||'愿意一起走这段路。')}</p><small>${icon('calendar')} ${esc(profile.start)} 至 ${esc(profile.end)}</small><div class="between cardfoot actions">${button(trips.length+' 条已审经历','person',p.id,'bare')}${button('邀请同行','invite',p.id,'btn small')}</div></article>`;
+ return `<article class="panel card member-card"><div class="wrap">${summitAvatar(p.id,p.name)}<div><h3>${esc(p.name)}</h3><small>${esc(profile.region)} · ${esc(profile.pace)}${profile.routeId?' · '+esc(routeById.get(profile.routeId)?.name||''):''}</small></div></div><p>${esc(profile.bio||'愿意一起走这段路。')}</p><small>${icon('calendar')} ${esc(profile.start)} 至 ${esc(profile.end)}</small><div class="between cardfoot actions">${button(trips.length+' 条已审经历','person',p.id,'bare')}${button('邀请同行','invite',JSON.stringify([p.id,p.profile.routeId||p.profile.region]),'btn small')}</div></article>`;
 }
 function peopleList(){
  const my=state.useMyIntent && state.me?.profile;
@@ -87,15 +89,30 @@ function teamNavigation(){
   return '<button type="button" data-act="team-tab" data-key="'+key+'" aria-pressed="'+current+'">'+icon(ic)+label+'</button>';
  }).join('')+'</nav>';
 }
+function myRouteCard(){
+ const entries=state.me?.registrations||[];
+ return entries.map(p=>{
+ const label=routeById.get(p.routeId)?.name||p.region;
+ return '<section class="panel pad"><div class="between"><div><small>我登记的行程 · '+(p.end<today()?'已到期':'开放组队')+'</small><h3>'+esc(label)+'</h3><small>'+esc(p.region+' · '+p.start+' 至 '+p.end)+'</small></div>'+button('修改登记','profile-edit-mine',p.key,'btn small')+'</div></section>';}).join('');
+}
+actions['profile-edit-mine']=key=>{const row=state.me?.registrations.find(p=>p.key===key);if(row)editProfile(row);};
+actions['intent-region']=region=>{chosenRouteId='';state.teamRegion=region;state.teamDate='';state.teamPace='';state.useMyIntent=false;state.teamTab='people';drawTeam();};
+function registeredPlaces(){
+ const people=[...state.team,...(state.me?.registrations||[]).filter(p=>p.end>=today()).map(profile=>({profile}))];
+ const groups=new Map();
+ for(const {profile:p} of people){const key=p.routeId||p.region;const g=groups.get(key)||{profile:p,n:0};g.n++;groups.set(key,g);}
+ if(!groups.size)return '';
+ return '<section class="panel pad"><h2>有人登记的行程</h2><div class="chips">'+[...groups.values()].map(({profile:p,n})=>button((routeById.get(p.routeId)?.name||p.region)+' · '+n+' 人',routeById.has(p.routeId)?'route-people':'intent-region',routeById.has(p.routeId)?p.routeId:p.region,'chip')).join('')+'</div></section>';
+}
 function drawTeam(){
  const people=state.teamTab==='people';
- const heading=teamHeader(false)+teamNavigation();
+ const heading=teamHeader(false)+teamNavigation()+myRouteCard()+(state.teamTab==='inbox'?'':registeredPlaces());
  if(state.teamTab==='map'){
   app.innerHTML=heading+atlasLayout();
   startAtlas();return;
  }
  stopGlobe();
- app.innerHTML=heading+`<section class="team-match panel pad"><div class="atlas-sectionhead"><h2>${people?'匹配山友':'我的邀请'}</h2>${button('刷新','refresh','','btn small','swap')}</div>`+(people?`<div class="panel pad filters intent-filters">${selectedSummary()}${field('同行路线',`<select id="tr-route">${routeOptions(chosenRouteId,'全部路线')}</select>`)}${state.me?.profile?button(state.useMyIntent?'已按我的意向匹配 · 取消':'按我的意向匹配','match-mine','','btn '+(state.useMyIntent?'primary':'')):''}${field('目的地',`<input id="tr-region" placeholder="输入山域或地区" value="${esc(state.teamRegion)}">`)}${field('同行日期',`<input type="date" id="tr-date" value="${esc(state.teamDate)}">`)}${field('节奏',`<select id="tr-pace">${pick(state.teamPace||'全部',['全部','休闲','匀速','快走'])}</select>`)}</div><div id="people-list"></div>`:!state.me?`<section class="panel">${empty('message','登录后查看邀请','邀请和回复仅对双方可见。',button('登录或注册','account','','btn primary'))}</section>`:state.invites.length?`<div class="cards">${state.invites.map(inviteCard).join('')}</div>`:`<section class="panel">${empty('message','还没有组队邀请','从匹配山友的资料卡发出第一份邀请。')}</section>`)+'</section>';
+ app.innerHTML=heading+`<section class="team-match panel pad"><div class="atlas-sectionhead"><h2>${people?'匹配山友':'我的邀请'}</h2>${button('刷新','refresh','','btn small','swap')}</div>`+(people?`<div class="panel pad filters intent-filters">${selectedSummary()}${chosenRouteId?button('登记这条路线','profile','','btn primary'):''}${field('同行路线',`<select id="tr-route">${routeOptions(chosenRouteId,'全部路线')}</select>`)}${state.me?.profile?button(state.useMyIntent?'已按我的意向匹配 · 取消':'按我的意向匹配','match-mine','','btn '+(state.useMyIntent?'primary':'')):''}${field('目的地',`<input id="tr-region" placeholder="输入山域或地区" value="${esc(state.teamRegion)}">`)}${field('同行日期',`<input type="date" id="tr-date" value="${esc(state.teamDate)}">`)}${field('节奏',`<select id="tr-pace">${pick(state.teamPace||'全部',['全部','休闲','匀速','快走'])}</select>`)}</div><div id="people-list"></div>`:!state.me?`<section class="panel">${empty('message','登录后查看邀请','邀请和回复仅对双方可见。',button('登录或注册','account','','btn primary'))}</section>`:state.invites.length?`<div class="cards">${state.invites.map(inviteCard).join('')}</div>`:`<section class="panel">${empty('message','还没有组队邀请','从匹配山友的资料卡发出第一份邀请。')}</section>`)+'</section>';
  if(people){peopleList();el('tr-route').onchange=e=>{const r=routeById.get(e.target.value);if(r)actions['route-people'](r.id);else actions['clear-route']();};el('tr-region').oninput=e=>{state.teamRegion=e.target.value;peopleList();};el('tr-date').onchange=e=>{state.teamDate=e.target.value;peopleList();};el('tr-pace').onchange=e=>{state.teamPace=e.target.value==='全部'?'':e.target.value;peopleList();};}
 }
 actions['match-mine']=()=>{state.useMyIntent=!state.useMyIntent;if(state.useMyIntent){chosenRouteId=state.me?.profile?.routeId||'';if(chosenRouteId)chosenPlaceId=routeById.get(chosenRouteId)?.placeId||chosenPlaceId;state.teamDate='';state.teamRegion='';state.teamPace='';}drawTeam();};
@@ -116,6 +133,6 @@ actions.person=id=>{const member=state.team.find(x=>x.id===Number(id)),invite=st
  const name=member?.name||(invite?.sender===Number(id)?invite?.senderName:invite?.recipientName);
  if(!name)return toast('未找到此山友');
  const p=member||{name,trips:state.posts.filter(t=>t.kind==='经历'&&t.uid===Number(id)).sort((a,b)=>b.day.localeCompare(a.day)).map(t=>({...t,meters:t.track.meters}))};
- pop(p.name+'的经历档案',`<p class="muted">按实地日期排列 · 仅统计已通过材料审核的经历。</p>${p.trips.map(t=>`<div class="row"><div class="grow"><strong>${esc(t.title)}</strong><small>${esc(t.region)} · ${esc(t.day)} · ${(t.meters/1000).toFixed(2)} km</small></div>${button('查看证据','post-open',t.id,'btn small')}</div>`).join('')||'<p>此山友尚无通过审核的经历。</p>'}${member?button('邀请同行','invite',id,'btn primary'):''}`);};
-actions.invite=id=>signed(()=>{const p=state.team.find(x=>x.id===Number(id));if(!p)return toast('组队意向已更新');pop('邀请 '+p.name,form(field('同行计划与留言',area('note',p.profile.routeId?'想一起走「'+(routeById.get(p.profile.routeId)?.name||p.profile.region)+'」。':'',240,2))+`<small>仅对方可见。可在「我的邀请」中查看回复。</small>`,'发送邀请'),async d=>{await api('invite',{to:p.id,note:d.note});close();state.teamTab='inbox';await reload();toast('邀请已发送');});});
+ pop(p.name+'的经历档案',`<p class="muted">按实地日期排列 · 仅统计已通过材料审核的经历。</p>${p.trips.map(t=>`<div class="row"><div class="grow"><strong>${esc(t.title)}</strong><small>${esc(t.region)} · ${esc(t.day)} · ${(t.meters/1000).toFixed(2)} km</small></div>${button('查看证据','post-open',t.id,'btn small')}</div>`).join('')||'<p>此山友尚无通过审核的经历。</p>'}${member?button('邀请同行','invite',JSON.stringify([member.id,member.profile.routeId||member.profile.region]),'btn primary'):''}`);};
+actions.invite=key=>signed(()=>{const [id,route]=JSON.parse(key);const p=state.team.find(x=>x.id===id&&(x.profile.routeId||x.profile.region)===route);if(!p)return toast('组队意向已更新');pop('邀请 '+p.name,form(field('同行计划与留言',area('note',p.profile.routeId?'想一起走「'+(routeById.get(p.profile.routeId)?.name||p.profile.region)+'」。':'',240,2))+`<small>仅对方可见。可在「我的邀请」中查看回复。</small>`,'发送邀请'),async d=>{await api('invite',{to:p.id,note:d.note});close();state.teamTab='inbox';await reload();toast('邀请已发送');});});
 actions.reply=id=>pop('回复组队邀请',form(field('答复',sel('state','已接受',['已接受','已婉拒']))+field('给对方的留言',area('reply')),'发送回复'),async d=>{await api('reply',{id:Number(id),...d});close();await reload();toast('回复已发送');});

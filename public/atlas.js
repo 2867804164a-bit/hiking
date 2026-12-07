@@ -2,13 +2,14 @@
 let chosenPlaceId='wugong',chosenRouteId='';
 let routePlaces=[],routeById=new Map();
 const featured={wugong:'summer',yading:'autumn',huangshan:'winter',yoshino:'spring',paine:'south',limides:'west'};
-function loadRoutes(routes){
+function loadRoutes(routes,applyLink=true){
  state.routes=routes;routeById=new Map(routes.map(r=>[r.id,r]));
  routePlaces=[...new Map(routes.map(r=>[r.placeId,r])).values()];
+ if(!applyLink)return;
  const linked=routeById.get(new URLSearchParams(location.search).get('route'));
  const place=routePlaces.find(p=>p.placeId===new URLSearchParams(location.search).get('place'));
- if(!linked&&place){chosenPlaceId=place.placeId;state.teamRegion=place.place;globeState.lon=place.lon;globeState.lat=place.lat;}
- if(linked){chosenRouteId=linked.id;chosenPlaceId=linked.placeId;globeState.lon=linked.lon;globeState.lat=linked.lat;}
+ if(!linked&&place){chosenPlaceId=place.placeId;state.teamRegion=place.place;if(Number.isFinite(place.lon)){globeState.lon=place.lon;globeState.lat=place.lat;}}
+ if(linked){chosenRouteId=linked.id;chosenPlaceId=linked.placeId;if(Number.isFinite(linked.lon)){globeState.lon=linked.lon;globeState.lat=linked.lat;}}
 }
 function routeOptions(selected,any){
  return `<option value="">${esc(any)}</option>`+routePlaces.map(p=>`<optgroup label="${esc(p.place)}">${state.routes.filter(r=>r.placeId===p.placeId).map(r=>`<option value="${esc(r.id)}"${selected===r.id?' selected':''}>${esc(r.place+' · '+r.name)}</option>`).join('')}</optgroup>`).join('');
@@ -28,11 +29,11 @@ function renderDestination(){
  return `<article class="dest-route"><h3>${esc(r.name)}</h3><p>${esc(r.via)}</p><div class="between"><a target="_blank" rel="noopener noreferrer" href="${esc(r.source)}">${esc(r.sourceLabel||(r.source.includes('2bulu.com')?'两步路原文':'目的地资料'))}</a>${button(!offline&&state.online&&count?'找队友 · '+count+' 人':'找这条线的队友','route-people',r.id,'btn small')}</div></article>`;
  }).join('')}</div><div class="source-foot"><small>地点标注为山域参考位置</small>${button('影像来源','atlas-credits','','bare credit-btn')}</div>`;
 }
-function startAtlas(){renderDestination();mountGlobe(routePlaces);}
+function startAtlas(){renderDestination();mountGlobe(routePlaces.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)));}
 function showPlace(id,center=false){
  const p=routePlaces.find(p=>p.placeId===id);if(!p)return;
  chosenPlaceId=id;chosenRouteId='';state.teamRegion=p.place;state.useMyIntent=false;state.teamTab=state.multiplayer?'map':'people';
- if(center){globeState.lon=p.lon;globeState.lat=p.lat;}
+ if(center&&Number.isFinite(p.lon)){globeState.lon=p.lon;globeState.lat=p.lat;}
  render();
  if(window.innerWidth<=750){el('destination-panel').focus({preventScroll:true});el('destination-panel').scrollIntoView({block:'nearest'});}
 }
@@ -52,7 +53,7 @@ function selectedSummary(){
 }
 actions['route-people']=id=>{
  const r=routeById.get(id);if(!r)return;
- chosenRouteId=id;chosenPlaceId=r.placeId;state.teamTab='people';state.teamRegion='';state.useMyIntent=false;
+ chosenRouteId=id;chosenPlaceId=r.placeId;state.teamTab='people';state.teamRegion='';state.teamDate='';state.teamPace='';state.useMyIntent=false;
  render();document.querySelector('.team-match')?.scrollIntoView({block:'start'});
 };
 actions['clear-route']=()=>{chosenRouteId='';state.teamRegion='';render();document.querySelector('.team-match')?.scrollIntoView({block:'start'});};
