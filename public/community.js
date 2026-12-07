@@ -4,7 +4,7 @@ const labelStatus={peer:'山友审核中',staff:'待工作人员复核',back:'�
 const steps={经历:'上传 GPX 与现场照片，经两位山友核对后，进入你的经历档案。',路线:'上传 GPX 与现场照片，说明路段和实地日期。山友初审后由工作人员复核。',交通:'写明实地日期、站点、换乘方式与信息来源。山友初审后由工作人员复核。',装备:'上传规格或称重照片，注明重量包含的部件。两位山友通过后加入公共装备库。'};
 const findPost=id=>[...state.posts,...state.mine,state.openPost].find(x=>x?.id===Number(id));
 function postCard(p){
- return `<article class="panel card"><div class="between">${tag(p.kind)}<small>${esc(labelStatus[p.status])}</small></div><h3>${esc(p.title)}</h3><small>${icon('pin')} ${esc(p.region)} · ${esc(p.day)}</small><p>${esc(p.body.slice(0,95))}${p.body.length>95?'…':''}</p><div class="wrap">${p.track?tag((p.track.meters/1000).toFixed(1)+' km'):''}${p.hasPhoto?tag('有现场图'):''}${p.previous?tag('修订稿'):''}</div><div class="between cardfoot actions"><small>${summitAvatar(p.uid,p.author)} ${esc(p.author)} · ${p.approvals}/2 初审</small>${button(p.status==='live'?'查看记录':'查看材料','post-open',p.id,'btn small')}</div></article>`;
+ return `<article class="panel card"><div class="between">${tag(p.kind)}<small>${esc(labelStatus[p.status])}</small></div><h3>${esc(p.title)}</h3><small>${icon('pin')} ${esc(p.region)} · ${esc(p.day)}</small><p>${esc(p.body.slice(0,95))}${p.body.length>95?'…':''}</p><div class="wrap">${p.track?tag((p.track.meters/1000).toFixed(1)+' km'):''}${p.hasPhoto?tag('有现场图'):''}${p.previous?tag('修订稿'):''}</div><div class="between cardfoot actions"><small>${summitAvatar(p.uid,p.author,p.tint,p.avatarKey)} ${esc(p.author)} · ${p.approvals}/2 初审</small>${button(p.status==='live'?'查看记录':'查看材料','post-open',p.id,'btn small')}</div></article>`;
 }
 function drawField(){
  const records=state.posts.filter(p=>p.kind!=='装备'&&(state.fieldFilter==='全部'||p.kind===state.fieldFilter));
@@ -71,7 +71,7 @@ actions.profile=()=>signed(editProfile);
 actions['profile-off']=async raw=>{const [key,revision]=JSON.parse(raw);await api('profile',{enabled:false,editKey:key,revision});close();await reload();toast('组队展示已关闭');};
 function personCard(p){
  const profile=p.profile,trips=p.trips;
- return `<article class="panel card member-card"><div class="wrap">${summitAvatar(p.id,p.name)}<div><h3>${esc(p.name)}</h3><small>${esc(profile.region)} · ${esc(profile.pace)}${profile.routeId?' · '+esc(routeById.get(profile.routeId)?.name||''):''}</small></div></div><p>${esc(profile.bio||'愿意一起走这段路。')}</p><small>${icon('calendar')} ${esc(profile.start)} 至 ${esc(profile.end)}</small><div class="between cardfoot actions">${button(trips.length+' 条已审经历','person',p.id,'bare')}${button('邀请同行','invite',JSON.stringify([p.id,p.profile.routeId||p.profile.region]),'btn small')}</div></article>`;
+ return `<article class="panel card member-card"><div class="wrap">${summitAvatar(p.id,p.name,p.tint,p.avatarKey)}<div><h3>${esc(p.name)}</h3><small>${esc(profile.region)} · ${esc(profile.pace)}${profile.routeId?' · '+esc(routeById.get(profile.routeId)?.name||''):''}</small></div></div><p>${esc(profile.bio||'愿意一起走这段路。')}</p><small>${icon('calendar')} ${esc(profile.start)} 至 ${esc(profile.end)}</small><div class="between cardfoot actions">${button(trips.length+' 条已审经历','person',p.id,'bare')}${button('邀请同行','invite',JSON.stringify([p.id,p.profile.routeId||p.profile.region]),'btn small')}</div></article>`;
 }
 function peopleList(){
  const my=state.useMyIntent && state.me?.profile;
@@ -79,8 +79,8 @@ function peopleList(){
  el('people-list').innerHTML=matches.length?`<div class="cards">${matches.map(personCard).join('')}</div>`:`<section class="panel">${empty('people','暂时没有符合条件的山友','调整筛选条件，或发布自己的目的地和可出发日期。',button('填写组队意向','profile','','btn primary'))}</section>`;
 }
 function inviteCard(i){
- const incoming=i.recipient===state.me.id;
- return `<article class="panel card invitation-card"><div class="between"><h3>${incoming?'来自 '+esc(i.senderName):'发给 '+esc(i.recipientName)}</h3>${tag(i.state)}</div><p>${esc(i.note)}</p>${button('查看对方的已审经历','person',incoming?i.sender:i.recipient,'bare')}${i.reply?`<small>回复 · ${esc(i.reply)}</small>`:''}${incoming&&i.state==='待回复'?button('回复邀请','reply',i.id,'btn small'):''}</article>`;
+ const incoming=i.recipient===state.me.id, peer=incoming?i.sender:i.recipient, name=incoming?i.senderName:i.recipientName;
+ return `<article class="panel card invitation-card"><div class="between"><div class="invite-peer">${summitAvatar(peer,name,i.tint,i.avatarKey)}<h3>${incoming?"来自":"发给"} ${esc(name)}</h3></div>${tag(i.state)}</div><p>${esc(i.note)}</p>${button('查看对方的已审经历','person',incoming?i.sender:i.recipient,'bare')}${i.reply?`<small>回复 · ${esc(i.reply)}</small>`:''}${incoming&&i.state==='待回复'?button('回复邀请','reply',i.id,'btn small'):''}</article>`;
 }
 function teamNavigation(){
  const buttons=[['map','路线地图','pin'],['people','同行山友','people'],['inbox','我的邀请','message']];

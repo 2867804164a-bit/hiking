@@ -16,9 +16,14 @@ function renderSummitNav(page){
     if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   }
 }
-function summitAvatar(id,name,tint){
+function avatarFace(id,name,key){
+  const initial=esc(Array.from(name||'山')[0]);
+  return initial+(key?'<img class="portrait-image" alt="" decoding="async" src="/api/social/avatar?id='+Number(id)+'&amp;scope='+encodeURIComponent(key)+'">':'');
+}
+document.addEventListener('error',e=>{if(e.target.matches?.('img.portrait-image'))e.target.remove();},true);
+function summitAvatar(id,name,tint,key,edit=false){
   const index=Math.max(0,summitTints.indexOf(tint));
-  return '<button class="summit-avatar tone-'+index+'" type="button" data-act="summit-member" data-key="'+Number(id)+'" aria-label="查看'+esc(name)+'的主页">'+esc(Array.from(name||'山')[0])+'</button>';
+  return '<button class="summit-avatar tone-'+index+'" type="button" data-act="'+(edit?'summit-edit':'summit-member')+'" data-key="'+Number(id)+'" aria-label="'+(edit?'更换我的头像':'查看'+esc(name)+'的主页')+'">'+avatarFace(id,name,key)+'</button>';
 }
 function stamp(v){
   const date=new Date(String(v).replace(' ','T')+'Z');
@@ -32,7 +37,7 @@ function loadFailure(target,error,retry){
   if(target.isConnected)target.innerHTML=statusBlock(error.message)+retry;
 }
 function topicCard(t){
-  return '<article class="summit-card"><div class="summit-author">'+summitAvatar(t.uid,t.name,t.tint)+'<div><b>'+esc(t.name)+'</b><small>'+esc(stamp(t.created))+'</small></div><span class="summit-kind">'+esc(t.kind)+'</span></div>'+
+  return '<article class="summit-card"><div class="summit-author">'+summitAvatar(t.uid,t.name,t.tint,t.avatarKey)+'<div><b>'+esc(t.name)+'</b><small>'+esc(stamp(t.created))+'</small></div><span class="summit-kind">'+esc(t.kind)+'</span></div>'+
     '<button class="summit-excerpt" data-act="summit-topic" data-key="'+t.id+'"><strong>'+esc(t.title)+'</strong><span>'+esc(t.body)+'</span>'+
     (t.hasPhoto?'<img loading="lazy" alt="山友随帖照片" src="/api/social/photo?id='+t.id+'">':'')+'</button>'+
     '<footer><span>'+esc(t.circle)+'</span><div>'+button('赞 '+t.likes,'summit-like',JSON.stringify([t.id,!t.liked]),t.liked?'bare liked':'bare')+button('回复 '+t.replies,'summit-topic',t.id,'bare','message')+'</div></footer></article>';
@@ -71,7 +76,7 @@ actions['summit-like']=key=>signed(async()=>{
 });
 const noticeLoading=()=>statusBlock('正在读取…');
 function replyLine(r){
-  return '<div class="summit-reply">'+summitAvatar(r.uid,r.name,r.tint)+'<div><b>'+esc(r.name)+'</b> <small>'+esc(stamp(r.created))+'</small><p>'+esc(r.body)+'</p></div></div>';
+  return '<div class="summit-reply">'+summitAvatar(r.uid,r.name,r.tint,r.avatarKey)+'<div><b>'+esc(r.name)+'</b> <small>'+esc(stamp(r.created))+'</small><p>'+esc(r.body)+'</p></div></div>';
 }
 async function openTopic(id){
   pop('社区话题','<div id="topic-loading">'+noticeLoading()+'</div>');
@@ -79,7 +84,7 @@ async function openTopic(id){
   try{
     const detail=await api('social/topic?id='+Number(id));if(!pending.isConnected||!dialog.open)return;
     const t=detail.topic;
-    pop(t.title,'<div class="summit-author">'+summitAvatar(t.uid,t.name,t.tint)+'<div><b>'+esc(t.name)+'</b><small>'+esc(t.circle+' · '+stamp(t.created))+'</small></div></div><p class="summit-body">'+esc(t.body)+'</p>'+
+    pop(t.title,'<div class="summit-author">'+summitAvatar(t.uid,t.name,t.tint,t.avatarKey)+'<div><b>'+esc(t.name)+'</b><small>'+esc(t.circle+' · '+stamp(t.created))+'</small></div></div><p class="summit-body">'+esc(t.body)+'</p>'+
       (t.hasPhoto?'<img class="summit-photo" alt="随帖照片" src="/api/social/photo?id='+t.id+'">':'')+
       button('赞 '+t.likes,'summit-like',JSON.stringify([t.id,!t.liked]),t.liked?'btn small liked':'btn small')+
       '<h3 id="reply-count">回复 · '+t.replies+'</h3><div id="topic-replies" data-topic="'+t.id+'" data-last="'+(detail.rows.at(-1)?.id||0)+'">'+(detail.more?button('更早的回复','summit-earlier-replies',JSON.stringify([t.id,detail.rows[0].id])):'')+(detail.rows.map(replyLine).join('')||statusBlock('还没有回复'))+'</div>'+
@@ -113,7 +118,7 @@ actions['summit-earlier-replies']=async(key,b)=>{
 };
 actions['summit-login-reply']=id=>signed(()=>openTopic(id));
 function profileHero(p,self){
-  return '<section class="summit-hero profile-hero"><div class="profile-id">'+summitAvatar(p.id,p.name,p.tint)+'<div><h1>'+esc(p.name)+'</h1><small>山友 ID · '+p.id+'</small></div></div></section>'+
+  return '<section class="summit-hero profile-hero"><div class="profile-id">'+summitAvatar(p.id,p.name,p.tint,p.avatarKey,self)+'<div><h1>'+esc(p.name)+'</h1><small>山友 ID · '+p.id+'</small></div></div></section>'+
     '<section class="summit-profile-info"><p>'+esc(p.bio||'这位山友还没有填写简介。')+'</p><div class="summit-stats">'+[[p.following,'关注'],[p.fans,'粉丝'],[p.likes,'获赞']].map(([n,l])=>'<span><b>'+n+'</b>'+l+'</span>').join('')+'</div>'+
     '<div class="wrap">'+(self?button('编辑主页','summit-edit','','btn small','edit'):
       button('与其聊天','summit-chat',p.id,'btn primary','message')+button(p.followed?'已关注':'关注山友','summit-follow',JSON.stringify([p.id,!p.followed]),'btn small'))+'</div></section>';
@@ -134,11 +139,40 @@ async function openMember(id){
 function memberTopics(rows){return rows.length?rows.map(t=>button(t.title,'summit-topic',t.id,'summit-list-link')).join(''):statusBlock('暂无社区话题');}
 actions['summit-member']=openMember;
 actions['summit-follow']=key=>signed(async()=>{const [id,on]=JSON.parse(key);await api('social/follow',{id,on});await openMember(id);});
+async function preparePortrait(file){
+  if(!file.size||file.size>12*1024*1024)throw Error('请选择 12 MB 以内的图片');
+  const image=new Image(),url=URL.createObjectURL(file);
+  try{
+    image.src=url;await image.decode();
+    const side=Math.min(image.naturalWidth,image.naturalHeight);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);
+    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,256,256);
+    return canvas.toDataURL('image/jpeg',0.88);
+  }catch{throw Error('这张图片无法读取，请选择 JPG、PNG 或 WebP 图片');}
+  finally{URL.revokeObjectURL(url);}
+}
 actions['summit-edit']=()=>signed(async()=>{
   const {user:p}=await api('social/member?id='+state.me.id);
-  pop('编辑个人主页',form(field('个人简介',area('bio',p.bio,160))+field('头像颜色',sel('tint',p.tint,summitTints)),'保存主页'),async d=>{
-    await api('social/member',d);close();if(state.page==='center')drawAccountCenter();else await openMember(p.id);
+  let portraitJob;
+  const picker='<div class="portrait-editor"><span id="portrait-preview" class="portrait-preview tone-'+Math.max(0,summitTints.indexOf(p.tint))+'">'+avatarFace(p.id,p.name,p.avatarKey)+'</span>'+
+    field('上传头像','<input name="portrait" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG、PNG 或 WebP，最多 12 MB，居中裁成方形。</small>')+'</div>'+
+    '<button class="bare" type="button" id="portrait-reset" '+(p.avatarKey?'':'hidden')+'>恢复默认头像</button>';
+  pop('编辑个人主页',form(picker+field('个人简介',area('bio',p.bio,160))+field('默认头像颜色',sel('tint',p.tint,summitTints)),'保存主页'),async d=>{
+    const result=await portraitJob;
+    if(result?.error)throw result.error;
+    await api('social/member',{bio:d.bio,tint:d.tint,avatar:result?.value});
+    close();await reload();if(state.page!=='center')await openMember(p.id);
   });
+  const input=modal.querySelector('[name=portrait]'),preview=el('portrait-preview'),reset=el('portrait-reset'),error=modal.querySelector('.error');
+  input.onchange=async()=>{
+    const file=input.files[0];if(!file)return;
+    const job=preparePortrait(file).then(value=>({value}),error=>({error}));portraitJob=job;
+    const result=await job;if(job!==portraitJob||!preview.isConnected)return;
+    error.textContent=result.error?.message||'';reset.hidden=false;
+    if(!result.error){const img=new Image();img.alt='头像预览';img.className='portrait-image';img.src=result.value;preview.replaceChildren(img);}
+  };
+  reset.onclick=()=>{portraitJob={value:null};input.value='';preview.textContent=Array.from(p.name)[0];error.textContent='';reset.hidden=true;};
 });
 function drawAccountCenter(){
   drawCenter();

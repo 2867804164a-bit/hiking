@@ -33,7 +33,7 @@ let sequence=0,builtinRoutes=[],appliedLink=false;state.online=false;
 const renderers={packs:drawPacks,catalog:drawCatalog,field:drawField,team:drawTeam,club:drawClub,messages:drawMessages,center:drawAccountCenter};
 function render(){
  const page=state.page;enterPage(page);renderSummitNav(page);
- const acct=el('account');acct.innerHTML=(state.me?'<span class="member-initial">'+esc([...state.me.name][0])+'</span>':icon('user'))+'<span class="member-name">'+esc(state.me?.name||'登录')+'</span>';acct.dataset.act='account';
+ const acct=el('account');acct.innerHTML=(state.me?'<span class="member-initial">'+avatarFace(state.me.id,state.me.name,state.me.avatarKey)+'</span>':icon('user'))+'<span class="member-name">'+esc(state.me?.name||'登录')+'</span>';acct.dataset.act='account';
  document.title=tabs.find(t=>t[0]===page)[1]+' · 山序 Trailpack';
  document.body.classList.toggle('team-page',page==='team');
  if(page!=='team')stopGlobe();
