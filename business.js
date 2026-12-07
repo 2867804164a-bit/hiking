@@ -2041,7 +2041,7 @@ function handle(method,pathname,id,scope,rawHeaders,raw,ip,origin,isQuick){
 }
 function grant(name){return run('UPDATE users SET staff=1 WHERE name=?',name).changes;}
 
-db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
+db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, staff INTEGER DEFAULT 0, profile TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER REFERENCES users(id), expires INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, uid INTEGER REFERENCES users(id), kind TEXT, title TEXT, region TEXT, day TEXT, body TEXT, gear TEXT, track TEXT, photo BLOB, status TEXT DEFAULT 'peer', created TEXT DEFAULT CURRENT_TIMESTAMP, previous INTEGER REFERENCES posts(id));
@@ -2144,8 +2144,12 @@ function api(req,res,url){
   res.setHeader('Cache-Control','no-store');
   const u=getUser(req), route=url.pathname, uid=u?.id||0;
   if(req.method==='GET'){
+    if(route==='/api/expedition'){if(!u)fail('请先登录',401);return json(res,readExpedition(uid));}
+    if(route.startsWith('/api/social/'))return socialRead(route.slice(12),uid,url.searchParams.get('id'),url.searchParams.get('scope'),res);
+    if(route==='/api/routes')return json(res,publishedRoutes());
+    if(route==='/api/book'){if(!u)fail('请先登录',401);return json(res,readBook(uid));}
     if(route==='/api/plans'||route==='/api/plan'){if(!u)fail('请先登录',401);return json(res,route==='/api/plans'?savedPlans.list(uid):savedPlans.get(uid,url.searchParams.get('id')));}
-    if(route==='/api/me') return json(res,publicUser(u));
+    if(route==='/api/me') return json(res,u?{...publicUser(u),registrations:all('SELECT place_key AS key,seq AS revision,profile FROM registrations WHERE uid=? ORDER BY seq DESC',uid).map(r=>({...JSON.parse(r.profile),key:r.key,revision:r.revision}))}:null);
     if(route==='/api/post'){
       const p=one(selectPosts+' WHERE p.id=?',Number(url.searchParams.get('id')));
       if(!p||!canSee(p,u)) fail('此记录暂时无法查看，请确认账号或联系投稿人',403);
@@ -2174,7 +2178,16 @@ function api(req,res,url){
     }
     if(route==='/api/people'){
       const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-      return json(res,all('SELECT id,name,profile FROM users WHERE profile IS NOT NULL AND id<>?',uid).map(p=>({...p,profile:JSON.parse(p.profile),trips:all("SELECT id,title,region,day,track FROM posts WHERE uid=? AND kind='经历' AND status='live' ORDER BY day DESC",p.id).map(t=>({...t,meters:JSON.parse(t.track).meters,track:undefined}))})).filter(p=>p.profile.end>=today));
+      const members=all('SELECT u.id,u.name,r.profile FROM users u JOIN registrations r ON r.uid=u.id WHERE u.id<>? AND r.end_day>=? ORDER BY r.seq DESC',uid,today);
+      const byUser=new Map();
+      if(members.length){
+        const trips=all("SELECT uid,id,title,region,day,track FROM posts p WHERE p.kind='经历' AND p.status='live' AND p.uid<>? AND EXISTS(SELECT 1 FROM registrations r WHERE r.uid=p.uid AND r.end_day>=?) ORDER BY p.uid,p.day DESC",uid,today);
+        for(const t of trips){
+          if(!byUser.has(t.uid))byUser.set(t.uid,[]);
+          byUser.get(t.uid).push({id:t.id,title:t.title,region:t.region,day:t.day,meters:JSON.parse(t.track).meters});
+        }
+      }
+      return json(res,members.map(p=>({...p,profile:JSON.parse(p.profile),trips:byUser.get(p.id)||[]})));
     }
     if(route==='/api/invites'&&u) return json(res,all('SELECT i.*,a.name AS senderName,b.name AS recipientName FROM invites i JOIN users a ON a.id=i.sender JOIN users b ON b.id=i.recipient WHERE sender=? OR recipient=? ORDER BY i.id DESC',uid,uid));
     fail('找不到此资源',404);
@@ -2198,7 +2211,10 @@ function api(req,res,url){
     signIn(res,user.id);return json(res,{ok:true});
   }
   if(!u) fail('请先登录',401);
-  if(route==='/api/plan')return json(res,savedPlans.save(uid,d));
+  if(route==='/api/expedition')return json(res,playExpedition(uid,d));
+  if(route.startsWith('/api/social/'))return socialWrite(route.slice(12),uid,d,res);
+  if(route==='/api/book')return json(res,updateBook(uid,d));
+  if(route==='/api/plan')return json(res,saveLegacyPlan(uid,d));
   if(route==='/api/logout'){run('DELETE FROM sessions WHERE token=?',tokenOf(req));res.setHeader('Set-Cookie','sid=; Path=/; Max-Age=0; SameSite=Strict; HttpOnly'+(publicMode?'; Secure':''));}
   else if(route==='/api/post') return json(res,record(d,u));
   else if(route==='/api/review') return json(res,review(d,u));
@@ -2208,14 +2224,15 @@ function api(req,res,url){
       const start=date(d.start),end=date(d.end);
       if(end<start || end<new Date(Date.now()+8*3600000).toISOString().slice(0,10)) fail('请填写有效的未来出行时间段');
       const routeId=d.routeId||'';
-      if(routeId&&!hikingRoutes.has(routeId)) fail('请从路线库选择有效路线');
-      const region=routeId?hikingRoutes.get(routeId).place:string(d.region,1,50,'目的地');
+      const selected=routeId&&(hikingRoutes.get(routeId)||publishedRoutes().find(r=>r.id===routeId));
+      if(routeId&&!selected) fail('请从路线库选择有效路线');
+      const region=routeId?selected.place:string(d.region,1,50,'目的地');
       value=JSON.stringify({region,routeId,start,end,pace:choice(d.pace,paces),bio:string(d.bio||'',0,220,'同行说明')});
     }
-    run('UPDATE users SET profile=? WHERE id=?',value,uid);
+    saveRegistration(uid,value,u.profile,d.editKey,d.revision);
   } else if(route==='/api/invite'){
     const to=one('SELECT id,profile FROM users WHERE id=?',Number(d.to));
-    if(!to?.profile || to.id===uid || JSON.parse(to.profile).end<new Date(Date.now()+8*3600000).toISOString().slice(0,10)) fail('对方暂未开放组队');
+    if(!to||to.id===uid||!one('SELECT 1 FROM registrations WHERE uid=? AND end_day>=?',to.id,new Date(Date.now()+8*3600000).toISOString().slice(0,10))) fail('对方暂未开放组队');
     if(one("SELECT id FROM invites WHERE sender=? AND recipient=? AND state='待回复'",uid,to.id)) fail('已发出邀请，请等待回复',409);
     run('INSERT INTO invites(sender,recipient,note) VALUES(?,?,?)',uid,to.id,string(d.note,2,240,'邀请留言'));
   } else if(route==='/api/reply'){
@@ -2223,4 +2240,350 @@ function api(req,res,url){
     if(!run("UPDATE invites SET state=?,reply=? WHERE id=? AND recipient=? AND state='待回复'",state,reply,Number(d.id),uid).changes) fail('邀请状态已变化',409);
   } else fail('找不到此操作',404);
   json(res,{ok:true});
+}
+
+db.exec("CREATE TABLE IF NOT EXISTS book_state(uid INTEGER PRIMARY KEY REFERENCES users(id), active TEXT, revision INTEGER NOT NULL)");
+function bookInfo(uid){
+  return one("SELECT active,revision FROM book_state WHERE uid=?",uid)||{active:'',revision:0};
+}
+function readBook(uid){
+  const state=bookInfo(uid);
+  const plans=all("SELECT body FROM saved_plans WHERE uid=? ORDER BY updated DESC,pid",uid).map(r=>JSON.parse(r.body));
+  return {revision:state.revision,book:plans.length?{version:1,active:plans.some(p=>p.id===state.active)?state.active:plans[0].id,plans}:null};
+}
+function updateBook(uid,d){
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const state=bookInfo(uid);
+    if(d.owner!==undefined&&d.owner!==uid)fail('当前账号已切换，请刷新页面',409);
+    if(d.revision!==state.revision)fail('方案在其他设备上有更新，请刷新后再编辑',409);
+    if(!Array.isArray(d.changed)||d.changed.length>150)fail('方案数量有误');
+    for(const plan of d.changed){
+      const prior=one('SELECT revision FROM saved_plans WHERE uid=? AND pid=?',uid,plan.id);
+      savedPlans.save(uid,{plan,revision:prior?.revision||0});
+    }
+    if(typeof d.active!=='string'||!one('SELECT 1 FROM saved_plans WHERE uid=? AND pid=?',uid,d.active))fail('当前方案无效');
+    run("INSERT OR REPLACE INTO book_state(uid,active,revision) VALUES(?,?,?)",uid,d.active,state.revision+1);
+    db.exec('COMMIT');return {revision:state.revision+1};
+  }catch(e){db.exec('ROLLBACK');throw e;}
+}
+function publishedRoutes(){
+  const rows=all("SELECT id,previous FROM posts WHERE kind='路线'");
+  const parents=new Map(rows.map(p=>[p.id,p.previous]));
+  return all("SELECT id,title,region,body FROM posts WHERE kind='路线' AND status='live' ORDER BY id DESC").map(p=>{
+    let root=p.id;const seen=new Set();
+    while(parents.get(root)&&!seen.has(root)){seen.add(root);root=parents.get(root);}
+    const place=Array.from(hikingRoutes.values()).find(r=>r.place===p.region);
+    return {id:'post-'+root,name:p.title,place:p.region,province:place?.province||'山友发布',placeId:place?.placeId||('community-'+p.region),lat:place?.lat??null,lon:place?.lon??null,via:p.body.slice(0,120),source:'/?post='+p.id+'#field',sourceLabel:'查看已审路线'};
+  });
+}
+
+function saveLegacyPlan(uid,d){
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  const result=savedPlans.save(uid,d),state=bookInfo(uid);
+  run('INSERT OR REPLACE INTO book_state(uid,active,revision) VALUES(?,?,?)',uid,state.active||d.plan.id,state.revision+1);
+  db.exec('COMMIT');return result;
+ }catch(e){db.exec('ROLLBACK');throw e;}
+}
+
+db.exec("CREATE TABLE IF NOT EXISTS registrations(seq INTEGER PRIMARY KEY AUTOINCREMENT,uid INTEGER NOT NULL REFERENCES users(id),place_key TEXT NOT NULL,profile TEXT NOT NULL,end_day TEXT NOT NULL,UNIQUE(uid,place_key)); CREATE INDEX IF NOT EXISTS registration_end ON registrations(end_day)");
+function registrationKey(p){return p.routeId?'route:'+p.routeId:'place:'+p.region;}
+function putRegistration(uid,text){
+ const p=JSON.parse(text);
+ run('INSERT OR REPLACE INTO registrations(uid,place_key,profile,end_day) VALUES(?,?,?,?)',uid,registrationKey(p),text,p.end);
+}
+function saveRegistration(uid,value,previous,editKey,revision){
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  const key=value?registrationKey(JSON.parse(value)):'';
+  if(editKey && typeof editKey!=='string')fail('登记编号无效');
+  const oldKey=editKey||(!value&&previous?registrationKey(JSON.parse(previous)):'');
+  const existing=one('SELECT seq FROM registrations WHERE uid=? AND place_key=?',uid,oldKey||key);
+  if((editKey&&!existing)||(revision!==undefined&&revision!==(existing?.seq||0)))
+    fail('这条登记已在另一台设备上修改或取消，请刷新后再操作',409);
+  if(oldKey&&oldKey!==key){
+   if(key&&one('SELECT seq FROM registrations WHERE uid=? AND place_key=?',uid,key))fail('已登记这条路线，请从该条行程修改',409);
+   run('DELETE FROM registrations WHERE uid=? AND place_key=?',uid,oldKey);
+  }
+  if(value)putRegistration(uid,value);
+  const latest=one('SELECT profile FROM registrations WHERE uid=? ORDER BY seq DESC LIMIT 1',uid);
+  run('UPDATE users SET profile=? WHERE id=?',latest?.profile||null,uid);
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
+}
+for(const u of all('SELECT id,profile FROM users WHERE profile IS NOT NULL AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.uid=users.id)'))putRegistration(u.id,u.profile);
+
+'use strict';
+const Expedition = (() => {
+  const routes = [
+    {id:'moss',name:'苔原旧邮道',label:'入门',photo:'season-summer.jpg',goal:10,
+     brief:'信封里夹着一枚压扁的蕨叶。你答应在溪谷涨水以前，把它送回山那边的木屋。',
+     stops:['杉木坡','倒木溪','蕨叶邮所'],scenes:['起点的木牌歪向林子。一排新脚印通往高处，溪边的长路上还能看见旧邮标。','一棵倒木横在溪上。树皮上刻着半枚邮戳，另一半像是被谁带走了。','树林尽头冒出一截红烟囱。屋檐下的风铃已经锈住，信箱却刚刚刷过漆。'],
+     clues:['木牌背面的寄件人缩写','藏在树洞里的半枚邮戳','蕨叶邮所的旧门牌'],letter:'收信人把蕨叶摊在旧地图上。那是他母亲标过的最后一条路。'},
+    {id:'mist',name:'白雾观测线',label:'进阶',photo:'season-autumn.jpg',goal:14,
+     brief:'一个停用的观测站，昨晚又亮起了一盏灯。你的行囊里是一封迟了七年的值班交接信。',
+     stops:['雾杉哨','石海','白塔'],scenes:['雾杉哨的钟停在四点。低处传来水声，高一些的踏石上留着粉笔号。','碎石上躺着一只百叶箱，里面的记录纸仍被石块压着。云底正在降下来。','白塔时隐时现，塔门前排着一圈空玻璃瓶。最高的瓶子里插着一根松枝。'],
+     clues:['雾杉哨的值班表','最后一页云量记录','写在瓶底的回信地址'],letter:'守塔人读到最后一行，把灯转向山谷。许多年没有交接的那一班，终于结束了。'},
+    {id:'snow',name:'雪隘末班邮',label:'挑战',photo:'season-winter.jpg',goal:18,
+     brief:'末班邮车没有越过雪隘。你在车站签下名字，替司机走完最后一程。',
+     stops:['白桦站','风口石墙','蓝窗客栈'],scenes:['白桦站外只剩一对窄窄的车辙。站长把邮袋递出来，雪又盖住了回程的脚印。','风口的石墙背面贴着褪色的班次表。有一行字是今天才写上去的。','雪坡下，蓝色窗框在暮光里亮得出奇。有人用手掌擦开一扇结霜的窗。'],
+     clues:['邮车的铜号码牌','风口遗失的车票','蓝窗上的童年刻痕'],letter:'客栈主人认出了司机的字。她把门旁那盏等车的灯，第一次提进了屋里。'}
+  ];
+const terrains=[
+    {season:'初夏',surface:'林地与土径',heights:[860,940,1050,980,1100,990,930],base:18,winter:false,rough:1,sunrise:340,sunset:1150},
+    {season:'深秋',surface:'山脊与碎石坡',heights:[1450,1600,1780,1710,1900,2030,1830],base:10,winter:false,rough:1.16,sunrise:395,sunset:1060},
+    {season:'隆冬',surface:'积雪与风口',heights:[1850,1990,2130,2230,2390,2290,2040],base:-4,winter:true,rough:1.4,sunrise:435,sunset:1010}
+  ];
+  routes.forEach((r,i)=>Object.assign(r,terrains[i]));
+  const CAP=16000,mail=240,containers=210;
+  const estimates={'背负':850,'庇护':1200,'睡眠':750,'炊事':350,'服装':320,'配件':160,'补给':400};
+  const effects={'背负':'背包自重计入负重','庇护':'有遮蔽时休息更充分','睡眠':'保温装备影响露营恢复','炊事':'炉具配燃料可热餐','服装':'防雨或保温取决于品类','配件':'照明装备支持夜行','补给':'食物与饮水会逐步消耗'};
+  const actions={walk:'按邮标行进',push:'加快步速',search:'停步查访',camp:'休息半小时',sleep:'宿营至清晨',gear:'使用现场装备',home:'转入返程',stop:'结束委托'};
+  const routeOf=s=>routes.find(r=>r.id===s.route);
+  const stage=s=>Math.min(2,Math.floor(s.km*3/routeOf(s).goal));
+  const weight=kit=>kit.reduce((a,x)=>a+x.grams*x.qty,0);
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  function item(raw){
+    const estimated=raw.estimated===true||!Number.isFinite(raw.grams);
+    return {name:raw.name,brand:raw.brand||'',category:raw.category,grams:Number.isFinite(raw.grams)?raw.grams:(estimates[raw.category]||250),estimated,qty:raw.qty??1,mode:raw.mode||'基础'};
+  }
+  const tools={
+    lamp:/头灯|手电|headlamp|headlight|NU20|NU25/i,
+    stove:/炉头|气炉|炉具|stove|burner|300t/i,
+    shelter:/帐篷|天幕|\btent\b|\btarp\b/i,
+    bag:/睡袋|sleeping bag|quilt/i,
+    shell:/雨衣|雨披|冲锋衣|防水外套|rain jacket|hardshell|poncho/i,
+    warm:/羽绒服|抓绒|保暖内衣|down jacket|fleece|thermal base/i
+  };
+  function tool(kit,k){return kit.find(x=>tools[k].test(x.name));}
+  function packing(kit,water=2500,food=750){
+    if(!Number.isInteger(water)||water<500||water>5000||water%250||!Number.isInteger(food)||food<250||food>2000||food%50)throw Error('配发饮水须为 0.5–5 L，干粮须为 250–2000 g，并使用面板给出的刻度');
+    let dry=0,worn=0;
+    for(const x of kit){
+      if(!Number.isFinite(x.grams)||x.grams<0||!Number.isSafeInteger(x.qty)||x.qty<1)throw Error('装备重量或数量有误');
+      const g=x.grams*x.qty;
+      if(x.mode==='穿戴')worn+=g;
+      else if(x.mode==='消耗'&&/^(饮用水|水|清水|瓶装水)$/.test(x.name))water+=Math.round(g);
+      else if(x.mode==='消耗'&&/干粮|能量棒|坚果|饼干|冻干餐/.test(x.name))food+=Math.round(g);
+      else dry+=g;
+    }
+    const fuel=tool(kit,'stove')?60:0;
+    const base=mail+containers+(fuel?90:0)+(kit.some(x=>x.category==='背负')?0:650);
+    return {dry,worn,base,water,food,fuel,total:dry+base+water+food+fuel};
+  }
+  const load=s=>s.dry+s.base+s.water+s.food+s.fuel;
+  function elevation(r,km){
+    const pos=clamp(km/r.goal,0,1)*(r.heights.length-1),i=Math.floor(pos);
+    return Math.round(r.heights[i]+((r.heights[i+1]??r.heights[i])-r.heights[i])*(pos-i));
+  }
+  function slopes(r,from,to){
+    let up=0,down=0,last=elevation(r,from);
+    const mid=r.heights.map((_,i)=>i*r.goal/(r.heights.length-1)).filter(k=>k>Math.min(from,to)&&k<Math.max(from,to));
+    if(to<from)mid.reverse();
+    for(const k of [...mid,to]){const h=elevation(r,k);up+=Math.max(0,h-last);down+=Math.max(0,last-h);last=h;}
+    return {up,down};
+  }
+  function conditions(s){
+    const r=routeOf(s),clock=s.minutes%1440,night=clock<r.sunrise||clock>=r.sunset;
+    const front=(1+Math.sin(s.seed*1.7+s.minutes/230))/2;
+    const temp=Math.round(r.base+4*Math.cos((clock-860)*Math.PI/720)-(elevation(r,s.km)-r.heights[0])*0.006-3*front);
+    const wind=Math.round(4+front*12+(r.rough-1)*18+Math.abs(Math.sin(s.minutes/110))*3);
+    const wet=front>.68;const sky=wet?(temp<=0?'降雪':temp<=2?'雨夹雪':'小雨'):front>.38?'多云':'晴';
+    return {temp,wind,night,wet,sky,clock};
+  }
+  function start(route,kit,seed,supplies={}){
+    if(!routes.some(r=>r.id===route)||!kit.length)throw Error('请选择邮路和装备');
+    const p=packing(kit,supplies.water,supplies.food);
+    if(p.total>CAP)throw Error('超过本次邮务限重 '+(CAP/1000)+' kg，请减少装备或补给');
+    return {version:2,route,kit,seed,turn:0,minutes:450,km:0,energy:100,dry:p.dry,base:p.base,worn:p.worn,water:p.water,food:p.food,fuel:p.fuel,marks:[],used:[],returning:false,status:'active',log:['07:30 从起点交接邮袋。']};
+  }
+  function upgrade(old){
+    if(!old||old.version===2)return old;
+    const p=packing(old.kit);
+    return {...old,version:2,dry:p.dry,worn:p.worn,base:p.base,water:p.water,food:Math.max(0,old.food)*75,fuel:p.fuel,minutes:450+old.turn*45,energy:clamp(Math.round(old.energy*100/24),0,100),returning:false,log:old.log.concat('旧行程已换算至新规则；补录饮水，按原里程继续。')};
+  }
+  const events=[
+    {label:'照读路牌',hint:'旧牌内侧的刻线埋在阴影里。',tool:'头灯或手电',type:'lamp'},
+    {label:'开炉做热餐',hint:'中转点有一处挡风的炊事台。',tool:'炉具及余气',type:'stove'},
+    {label:'支起遮蔽休整',hint:'平整的营地旁有天然风障。',tool:'帐篷或天幕',type:'shelter'}
+  ];
+  function encounter(s){const i=(stage(s)+routes.indexOf(routeOf(s)))%3,e=events[i];return {...e,index:i,item:tool(s.kit,e.type),used:(s.used||[]).includes(i)};}
+  function timeLabel(minutes){const t=minutes%1440;return 'D'+(1+Math.floor(minutes/1440))+' '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+  function cost(s,a){
+    const r=routeOf(s),c=conditions(s),e=encounter(s);
+    const d={km:0,mins:0,energy:0,water:0,food:0,fuel:0,up:0,down:0,reason:''};
+    const walking=a==='walk'||a==='push';
+    const heavy=(load(s)+s.worn*.5)/1000,protection=tool(s.kit,'shell');
+    const windExposure=Math.max(0,c.wind-10)*(protection ? 0.15 : 0.35);
+    const cold=Math.max(0,6-c.temp+windExposure)*(tool(s.kit,'warm') ? 0.4 : 1);
+    if(walking){
+      const distance=Math.min(2,s.returning?s.km:r.goal-s.km);d.km=s.returning?-distance:distance;
+      Object.assign(d,slopes(r,s.km,s.km+d.km));
+      const effort=distance/4.4+d.up/620+d.down/1500;
+      d.mins=Math.max(1,Math.ceil(60*effort*r.rough*(1+heavy*.022)*(c.wet?1.13:1)*(c.night?1.3:1)/(a==='push'?1.18:1)));
+      d.energy=-Math.ceil((distance*2.5+d.up*.031+d.down*.009)*(1+heavy*.026)*(1+cold*.021+(c.wet&&!protection ? 0.12 : 0))*(a==='push'?1.33:1));
+      if((c.night||(c.clock<r.sunset&&c.clock+d.mins>r.sunset))&&!tool(s.kit,'lamp'))d.reason='这段会在夜间行走，需要照明';
+    }else if(a==='camp'||a==='sleep'){
+      d.mins=a==='camp'?30:1440+r.sunrise-c.clock;
+      if(a==='sleep'&&c.clock<r.sunrise)d.mins=r.sunrise-c.clock;
+      if(a==='sleep'&&(!c.night&&c.clock<r.sunset-90))d.reason='临近日落后可以过夜';
+      if(a==='sleep'&&(!tool(s.kit,'shelter')||!tool(s.kit,'bag')))d.reason='露营过夜需要遮蔽和睡袋';
+      const gain=Math.max(1,9-(c.wet&&!tool(s.kit,'shelter')?3:0)-Math.floor(cold/4));
+      d.energy=Math.min(100-s.energy,a==='sleep'?Math.min(48,Math.round(d.mins/60*gain)):gain);
+      if(a==='camp'&&s.energy===100)d.reason='体力已满';
+    }else if(a==='search'){
+      d.mins=22;d.energy=-2;if(s.marks.includes(stage(s)))d.reason='此处线索已记录';
+    }else if(a==='gear'){
+      d.mins=e.type==='lamp'?12:e.type==='stove'?30:45;d.energy=e.type==='lamp'?-1:Math.min(100-s.energy,e.type==='stove'?10:12);
+      if(!e.item||e.used)d.reason=e.used?'此处已使用过':'需要'+e.tool;
+      if(e.type==='stove'){d.fuel=8;if(s.fuel<8)d.reason='炉具燃料不足';}
+    }else if(a==='home'){if(s.returning)d.reason='正在返程';return d;}
+    else if(a==='stop')return d;
+    else throw Error('未知行动');
+    d.water=Math.ceil(d.mins*(walking?3.7+(a==='push'?1.2:0)+Math.max(0,c.temp-12)*.12:a==='sleep'?.55:1.6));
+    d.food=Math.ceil(d.mins*(walking?.85:a==='sleep'?.24:.45))+(a==='gear'&&e.type==='stove'?55:0);
+    if(d.water>s.water)d.reason='余水不足以完成这段行动';
+    if(d.food>s.food)d.reason='余粮不足以完成这段行动';
+    return d;
+  }
+  function step(old,a){
+    const s=upgrade(old);if(s.status!=='active')throw Error('行程已结束');
+    const d=cost(s,a);if(d.reason)throw Error(d.reason);
+    const n={...s,marks:s.marks.slice(),used:(s.used||[]).slice(),log:s.log.slice()};const event=encounter(s),r=routeOf(s);
+    if(a==='search')n.marks.push(stage(s));
+    if(a==='gear'){n.used.push(event.index);if(event.type==='lamp'&&!n.marks.includes(stage(s)))n.marks.push(stage(s));}
+    n.turn++;n.minutes+=d.mins;n.km=Number((n.km+d.km).toFixed(3));n.energy=clamp(n.energy+d.energy,0,100);n.water-=d.water;n.food-=d.food;n.fuel-=d.fuel;
+    if(a==='home')n.returning=true;
+    if(a==='stop')n.status='stopped';
+    else if(n.returning&&n.km===0)n.status='returned';
+    else if(!n.returning&&n.km===r.goal)n.status='delivered';
+    else if(n.energy===0)n.status='exhausted';
+    const detail=a==='search'?'记下「'+r.clues[stage(s)]+'」':a==='gear'?event.label+' · '+event.item.name:a==='home'?'调转方向，沿原路返回':actions[a];
+    n.log.push(timeLabel(n.minutes)+'　'+detail+(d.km?' · '+Math.abs(d.km)+' km':''));
+    return n;
+  }
+  return {routes,effects,actions,item,start,step,cost,weight,stage,routeOf,encounter,packing,load,conditions,timeLabel,elevation,slopes,CAP,upgrade};
+})();
+
+const expeditionCatalog=new Map(JSON.parse(equipmentData).map(p=>[p.id,p]));
+function readExpedition(uid){
+  const entry=one('SELECT revision,body FROM expeditions WHERE uid=?',uid);
+  return entry?{revision:entry.revision,game:Expedition.upgrade(JSON.parse(entry.body))}:{revision:0,game:null};
+}
+function playExpedition(uid,d){
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const prior=readExpedition(uid);
+    if(d.owner!==uid || prior.revision!==d.revision)fail('账号或存档已更新，请读取最新行程',409);
+    let game;
+    if(d.action==='start'){
+      if(prior.game?.status==='active')fail('请先完成或折返当前邮路',409);
+      let kit;
+      if(d.planId){
+        const plan=savedPlans.get(uid,d.planId);
+        kit=plan.items.map(Expedition.item);
+      }else{
+        if(!Array.isArray(d.gear)||!d.gear.length||d.gear.length>expeditionCatalog.size||new Set(d.gear).size!==d.gear.length)fail('请选择图鉴中不同的装备');
+        kit=d.gear.map(id=>{const p=expeditionCatalog.get(id);if(!p)fail('装备不存在');return Expedition.item(p);});
+      }
+      game=Expedition.start(d.route,kit,parseInt(randomHex(2),16)%5,d.supplies);
+    }else{
+      if(!prior.game)fail('请先选择邮路');
+      game=Expedition.step(prior.game,d.action);
+    }
+    const revision=prior.revision+1;
+    run('INSERT OR REPLACE INTO expeditions(uid,revision,body) VALUES(?,?,?)',uid,revision,JSON.stringify(game));
+    db.exec('COMMIT');return {revision,game};
+  }catch(e){db.exec('ROLLBACK');throw e;}
+}
+
+const circles = ['山野闲谈','高山徒步','轻量装备','路线交通'];
+const topicKinds = ['讨论','提问'];
+const byline = "u.name, COALESCE(s.tint,'杉绿') AS tint";
+const authors = ' JOIN users u ON u.id=p.uid LEFT JOIN summit_profiles s ON s.uid=u.id ';
+const topicSelect = 'SELECT p.id,p.uid,p.title,p.body,p.circle,p.kind,p.created,p.photo IS NOT NULL AS hasPhoto,'+byline+
+  ',(SELECT COUNT(*) FROM summit_likes l WHERE l.pid=p.id) AS likes,(SELECT COUNT(*) FROM summit_replies r WHERE r.pid=p.id) AS replies,'+
+  'EXISTS(SELECT 1 FROM summit_likes l WHERE l.pid=p.id AND l.uid=?) AS liked FROM summit_topics p'+authors;
+function memberId(id){
+  const n=Number(id);
+  if(!Number.isSafeInteger(n)||n<1||!one('SELECT 1 FROM users WHERE id=?',n))fail('找不到这位山友',404);
+  return n;
+}
+function topicId(id){
+  const n=Number(id);
+  if(!Number.isSafeInteger(n)||n<1||!one('SELECT 1 FROM summit_topics WHERE id=?',n))fail('话题不存在',404);
+  return n;
+}
+function profileSummary(uid,id){
+  return one("SELECT u.id,"+byline+",COALESCE(s.bio,'') AS bio,"+
+    "(SELECT COUNT(*) FROM summit_follows WHERE followed=u.id) AS fans,(SELECT COUNT(*) FROM summit_follows WHERE follower=u.id) AS following,"+
+    "EXISTS(SELECT 1 FROM summit_follows WHERE follower=? AND followed=u.id) AS followed,"+
+    "(SELECT COUNT(*) FROM summit_likes l JOIN summit_topics t ON t.id=l.pid WHERE t.uid=u.id) AS likes,"+
+    "(SELECT COUNT(*) FROM summit_topics WHERE uid=u.id) AS topics,(SELECT COUNT(*) FROM posts WHERE uid=u.id AND status='live') AS reports "+
+    "FROM users u LEFT JOIN summit_profiles s ON s.uid=u.id WHERE u.id=?",uid,id);
+}
+function socialRead(route,uid,id,scope,res){
+  if(route==='photo'){
+    const r=one('SELECT photo FROM summit_topics WHERE id=?',Number(id));
+    if(!r||!r.photo)fail('照片不存在',404);
+    res.setHeader('Content-Type','image/jpeg');return res.end(r.photo);
+  }
+  if(route==='feed'){
+    const parts=String(scope||'全部|全部|最新').split('|');
+    const circle=choice(parts[0],['全部',...circles]),kind=choice(parts[1],['全部',...topicKinds]),sort=choice(parts[2],['最新','热门']);
+    const page=Math.max(0,Math.min(100000,Number(id)||0));
+    return json(res,all(topicSelect+" WHERE (?='全部' OR p.circle=?) AND (?='全部' OR p.kind=?) ORDER BY "+(sort==='热门'?'(likes+2*replies) DESC,':'')+' p.id DESC LIMIT 21 OFFSET ?',uid,circle,circle,kind,kind,Math.floor(page)*20));
+  }
+  if(route==='topic'){
+    const n=topicId(id),before=Number(scope)||Number.MAX_SAFE_INTEGER;
+    const rows=all('SELECT p.id,p.uid,p.body,p.created,'+byline+' FROM summit_replies p'+authors+' WHERE p.pid=? AND p.id<? ORDER BY p.id DESC LIMIT 41',n,before);
+    return json(res,{topic:one(topicSelect+' WHERE p.id=?',uid,n),rows:rows.slice(0,40).reverse(),more:rows.length>40});
+  }
+  if(route==='member'){
+    const n=memberId(id);
+    return json(res,{user:profileSummary(uid,n),topics:all(topicSelect+' WHERE p.uid=? ORDER BY p.id DESC LIMIT 12',uid,n),reports:all("SELECT id,title,kind,region,day FROM posts WHERE uid=? AND status='live' ORDER BY day DESC LIMIT 12",n),trips:all("SELECT id,title,region,day FROM posts WHERE uid=? AND status='live' AND kind='经历' ORDER BY day DESC",n)});
+  }
+  if(!uid)fail('请先登录',401);
+  if(route==='activity'){
+    const type=choice(scope,['收到的赞','新增关注','话题回复']);
+    if(type==='新增关注')return json(res,all('SELECT u.id AS uid,'+byline+' FROM summit_follows f JOIN users u ON u.id=f.follower LEFT JOIN summit_profiles s ON s.uid=u.id WHERE f.followed=? ORDER BY f.rowid DESC LIMIT 80',uid));
+    const table=type==='收到的赞'?'summit_likes':'summit_replies';
+    return json(res,all('SELECT u.id AS uid,'+byline+',p.id AS pid,p.title'+(type==='话题回复'?',a.body':'')+' FROM '+table+' a JOIN summit_topics p ON p.id=a.pid JOIN users u ON u.id=a.uid LEFT JOIN summit_profiles s ON s.uid=u.id WHERE p.uid=? AND a.uid<>? ORDER BY a.rowid DESC LIMIT 80',uid,uid));
+  }
+  if(route==='inbox'){
+    return json(res,all("WITH pairs AS (SELECT recipient AS peer,id FROM summit_messages WHERE sender=? UNION ALL SELECT sender,id FROM summit_messages WHERE recipient=?), last AS (SELECT peer,MAX(id) AS id FROM pairs GROUP BY peer) SELECT last.peer AS id,"+byline+",m.body,m.created,(SELECT COUNT(*) FROM summit_messages x WHERE x.sender=last.peer AND x.recipient=? AND x.seen=0) AS unread FROM last JOIN summit_messages m ON m.id=last.id JOIN users u ON u.id=last.peer LEFT JOIN summit_profiles s ON s.uid=u.id ORDER BY m.id DESC",uid,uid,uid));
+  }
+  if(route==='thread'){
+    const peer=memberId(id),before=Number(scope)||Number.MAX_SAFE_INTEGER;
+    const rows=all('SELECT id,sender,body,created FROM summit_messages WHERE ((sender=? AND recipient=?) OR (sender=? AND recipient=?)) AND id<? ORDER BY id DESC LIMIT 51',uid,peer,peer,uid,before);
+    return json(res,{peer:profileSummary(uid,peer),rows:rows.slice(0,50).reverse(),more:rows.length>50});
+  }
+  fail('找不到此资源',404);
+}
+function socialWrite(route,uid,d,res){
+  if(route==='member'){
+    const tint=choice(d.tint,['杉绿','岩橙','湖蓝','暮紫']);
+    run('INSERT INTO summit_profiles(uid,bio,tint) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET bio=excluded.bio,tint=excluded.tint',uid,string(d.bio,0,160,'个人简介'),tint);
+  }else if(route==='topic'){
+    const r=run('INSERT INTO summit_topics(uid,circle,kind,title,body,photo) VALUES(?,?,?,?,?,?)',uid,choice(d.circle,circles),choice(d.kind,topicKinds),string(d.title,1,80,'标题'),string(d.body,1,1600,'正文'),d.photo?readPhoto(d.photo):null);
+    return json(res,{id:r.lastInsertRowid});
+  }else if(route==='reply'){
+    run('INSERT INTO summit_replies(pid,uid,body) VALUES(?,?,?)',topicId(d.id),uid,string(d.body,1,600,'回复'));
+  }else if(route==='like'){
+    const n=topicId(d.id);
+    if(d.on===true)run('INSERT OR IGNORE INTO summit_likes(pid,uid) VALUES(?,?)',n,uid);
+    else run('DELETE FROM summit_likes WHERE pid=? AND uid=?',n,uid);
+  }else if(route==='follow'){
+    const n=memberId(d.id);if(n===uid)fail('这是你自己的主页');
+    if(d.on===true)run('INSERT OR IGNORE INTO summit_follows(follower,followed) VALUES(?,?)',uid,n);
+    else run('DELETE FROM summit_follows WHERE follower=? AND followed=?',uid,n);
+  }else if(route==='send'){
+    const peer=memberId(d.id);if(peer===uid)fail('请选择其他山友');
+    const key=string(d.key,12,80,'消息编号'),body=string(d.body,1,1200,'消息');
+    run('INSERT OR IGNORE INTO summit_messages(sender,recipient,body,client_key) VALUES(?,?,?,?)',uid,peer,body,key);
+  }else if(route==='read'){
+    run('UPDATE summit_messages SET seen=1 WHERE sender=? AND recipient=? AND id<=?',memberId(d.id),uid,Number(d.through)||0);
+  }else fail('找不到此资源',404);
+  return json(res,{ok:true});
 }
