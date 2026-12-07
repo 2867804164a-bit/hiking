@@ -2084,8 +2084,8 @@ function signIn(res,uid){
   res.setHeader('Set-Cookie','sid='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000'+(publicMode?'; Secure':''));
 }
 
-const selectPosts=`SELECT p.id,p.uid,u.name AS author,p.kind,p.title,p.region,p.day,p.body,p.gear,p.track,(p.evidence IS NOT NULL) AS hasEvidence,(p.photo IS NOT NULL) AS hasPhoto,p.status,p.previous,p.created,
-(SELECT count(*) FROM votes v WHERE v.pid=p.id AND v.stage='peer' AND v.decision='yes') AS approvals FROM posts p JOIN users u ON p.uid=u.id`;
+const selectPosts=`SELECT p.id,p.uid,u.name AS author,s.tint,s.avatar_key AS avatarKey,p.kind,p.title,p.region,p.day,p.body,p.gear,p.track,(p.evidence IS NOT NULL) AS hasEvidence,(p.photo IS NOT NULL) AS hasPhoto,p.status,p.previous,p.created,
+(SELECT count(*) FROM votes v WHERE v.pid=p.id AND v.stage='peer' AND v.decision='yes') AS approvals FROM posts p JOIN users u ON p.uid=u.id LEFT JOIN summit_profiles s ON s.uid=u.id`;
 function toPost(p){return {...p,gear:p.gear?JSON.parse(p.gear):null,track:p.track?JSON.parse(p.track):null};}
 function postWithVotes(p){return {...toPost(p),votes:all('SELECT v.decision,v.stage,v.note,u.name AS reviewer,u.id AS reviewerId FROM votes v JOIN users u ON u.id=v.uid WHERE pid=?',p.id)};}
 function canSee(p,u){return p.status==='live' || (u && (p.uid===u.id || p.status==='peer' || (u.staff && p.status==='staff')));}
@@ -2149,7 +2149,7 @@ function api(req,res,url){
     if(route==='/api/routes')return json(res,publishedRoutes());
     if(route==='/api/book'){if(!u)fail('请先登录',401);return json(res,readBook(uid));}
     if(route==='/api/plans'||route==='/api/plan'){if(!u)fail('请先登录',401);return json(res,route==='/api/plans'?savedPlans.list(uid):savedPlans.get(uid,url.searchParams.get('id')));}
-    if(route==='/api/me') return json(res,u?{...publicUser(u),registrations:all('SELECT place_key AS key,seq AS revision,profile FROM registrations WHERE uid=? ORDER BY seq DESC',uid).map(r=>({...JSON.parse(r.profile),key:r.key,revision:r.revision}))}:null);
+    if(route==='/api/me') return json(res,u?{...publicUser(u),...one('SELECT tint,avatar_key AS avatarKey FROM summit_profiles WHERE uid=?',uid),registrations:all('SELECT place_key AS key,seq AS revision,profile FROM registrations WHERE uid=? ORDER BY seq DESC',uid).map(r=>({...JSON.parse(r.profile),key:r.key,revision:r.revision}))}:null);
     if(route==='/api/post'){
       const p=one(selectPosts+' WHERE p.id=?',Number(url.searchParams.get('id')));
       if(!p||!canSee(p,u)) fail('此记录暂时无法查看，请确认账号或联系投稿人',403);
@@ -2178,7 +2178,7 @@ function api(req,res,url){
     }
     if(route==='/api/people'){
       const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-      const members=all('SELECT u.id,u.name,r.profile FROM users u JOIN registrations r ON r.uid=u.id WHERE u.id<>? AND r.end_day>=? ORDER BY r.seq DESC',uid,today);
+      const members=all('SELECT u.id,u.name,r.profile,s.tint,s.avatar_key AS avatarKey FROM users u JOIN registrations r ON r.uid=u.id LEFT JOIN summit_profiles s ON s.uid=u.id WHERE u.id<>? AND r.end_day>=? ORDER BY r.seq DESC',uid,today);
       const byUser=new Map();
       if(members.length){
         const trips=all("SELECT uid,id,title,region,day,track FROM posts p WHERE p.kind='经历' AND p.status='live' AND p.uid<>? AND EXISTS(SELECT 1 FROM registrations r WHERE r.uid=p.uid AND r.end_day>=?) ORDER BY p.uid,p.day DESC",uid,today);
@@ -2189,7 +2189,7 @@ function api(req,res,url){
       }
       return json(res,members.map(p=>({...p,profile:JSON.parse(p.profile),trips:byUser.get(p.id)||[]})));
     }
-    if(route==='/api/invites'&&u) return json(res,all('SELECT i.*,a.name AS senderName,b.name AS recipientName FROM invites i JOIN users a ON a.id=i.sender JOIN users b ON b.id=i.recipient WHERE sender=? OR recipient=? ORDER BY i.id DESC',uid,uid));
+    if(route==='/api/invites'&&u) return json(res,all('SELECT i.*,a.name AS senderName,b.name AS recipientName,peer.tint,peer.avatar_key AS avatarKey FROM invites i JOIN users a ON a.id=i.sender JOIN users b ON b.id=i.recipient LEFT JOIN summit_profiles peer ON peer.uid=CASE WHEN i.recipient=? THEN i.sender ELSE i.recipient END WHERE sender=? OR recipient=? ORDER BY i.id DESC',uid,uid,uid));
     fail('找不到此资源',404);
   }
   if(req.method!=='POST') fail('不支持此操作',405);
@@ -2500,7 +2500,7 @@ function playExpedition(uid,d){
 
 const circles = ['山野闲谈','高山徒步','轻量装备','路线交通'];
 const topicKinds = ['讨论','提问'];
-const byline = "u.name, COALESCE(s.tint,'杉绿') AS tint";
+const byline = "u.name, COALESCE(s.tint,'杉绿') AS tint,s.avatar_key AS avatarKey";
 const authors = ' JOIN users u ON u.id=p.uid LEFT JOIN summit_profiles s ON s.uid=u.id ';
 const topicSelect = 'SELECT p.id,p.uid,p.title,p.body,p.circle,p.kind,p.created,p.photo IS NOT NULL AS hasPhoto,'+byline+
   ',(SELECT COUNT(*) FROM summit_likes l WHERE l.pid=p.id) AS likes,(SELECT COUNT(*) FROM summit_replies r WHERE r.pid=p.id) AS replies,'+
@@ -2524,6 +2524,13 @@ function profileSummary(uid,id){
     "FROM users u LEFT JOIN summit_profiles s ON s.uid=u.id WHERE u.id=?",uid,id);
 }
 function socialRead(route,uid,id,scope,res){
+  if(route==='avatar'){
+    const row=one('SELECT avatar FROM summit_profiles WHERE uid=? AND avatar_key=?',Number(id),scope);
+    if(!row||!row.avatar)fail('头像已更新',404);
+    res.setHeader('Content-Type','image/jpeg');
+    res.setHeader('Cache-Control','private, max-age=3600');
+    return res.end(row.avatar);
+  }
   if(route==='photo'){
     const r=one('SELECT photo FROM summit_topics WHERE id=?',Number(id));
     if(!r||!r.photo)fail('照片不存在',404);
@@ -2564,7 +2571,20 @@ function socialRead(route,uid,id,scope,res){
 function socialWrite(route,uid,d,res){
   if(route==='member'){
     const tint=choice(d.tint,['杉绿','岩橙','湖蓝','暮紫']);
-    run('INSERT INTO summit_profiles(uid,bio,tint) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET bio=excluded.bio,tint=excluded.tint',uid,string(d.bio,0,160,'个人简介'),tint);
+    const bio=string(d.bio,0,160,'个人简介');
+    if(d.avatar===undefined){
+      run('INSERT INTO summit_profiles(uid,bio,tint) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET bio=excluded.bio,tint=excluded.tint',uid,bio,tint);
+    }else{
+      let avatar=null,key=null;
+      if(d.avatar!==null){
+        const prefix='data:image/jpeg;base64,';
+        if(typeof d.avatar!=='string'||!d.avatar.startsWith(prefix)||d.avatar.length>180000)fail('请选择有效的头像图片');
+        const data=cleanAvatar(d.avatar.slice(prefix.length));
+        if(!data)fail('头像格式或尺寸不正确，请重新选择图片');
+        avatar={$binary:data};key=randomHex(12);
+      }
+      run('INSERT INTO summit_profiles(uid,bio,tint,avatar,avatar_key) VALUES(?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET bio=excluded.bio,tint=excluded.tint,avatar=excluded.avatar,avatar_key=excluded.avatar_key',uid,bio,tint,avatar,key);
+    }
   }else if(route==='topic'){
     const r=run('INSERT INTO summit_topics(uid,circle,kind,title,body,photo) VALUES(?,?,?,?,?,?)',uid,choice(d.circle,circles),choice(d.kind,topicKinds),string(d.title,1,80,'标题'),string(d.body,1,1600,'正文'),d.photo?readPhoto(d.photo):null);
     return json(res,{id:r.lastInsertRowid});

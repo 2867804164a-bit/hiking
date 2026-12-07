@@ -3,7 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 
 static class Schema {
-    const int Version = 2;
+    const int Version = 3;
     public static void Verify(Database db) {
         if (db.Call("all","PRAGMA integrity_check","[]") != "[{\"integrity_check\":\"ok\"}]" ||
             db.Call("one","PRAGMA foreign_key_check","[]") != "null")
@@ -55,6 +55,12 @@ CREATE TABLE summit_messages(id INTEGER PRIMARY KEY,sender INTEGER NOT NULL REFE
 CREATE INDEX summit_outgoing ON summit_messages(sender,recipient,id);
 CREATE INDEX summit_incoming ON summit_messages(recipient,sender,id);
 PRAGMA user_version=2","[]");
+                Verify(db);
+            }
+            if(version<3){
+                db.Call("exec",@"ALTER TABLE summit_profiles ADD COLUMN avatar BLOB;
+ALTER TABLE summit_profiles ADD COLUMN avatar_key TEXT;
+PRAGMA user_version=3","[]");
                 Verify(db);
             }
             db.Call("exec","COMMIT","[]");
