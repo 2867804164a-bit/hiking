@@ -32,6 +32,7 @@ static class App {
         js.SetValue("scryptHex",new Func<string,string,string>(Security.Scrypt));
         js.SetValue("sameHex",new Func<string,string,bool>(Security.Equal));
         js.SetValue("byteLength",new Func<string,int>(Encoding.UTF8.GetByteCount));
+        js.SetValue("cleanAvatar",new Func<string,string>(Security.CleanAvatar));
         js.SetValue("cleanPhoto",new Func<string,string>(Security.CleanPhoto));
         js.SetValue("validIp",new Func<string,bool>(delegate(string s){IPAddress a;return IPAddress.TryParse(s,out a);}));
         js.SetValue("routeData",Assets.Text("routes.json"));
