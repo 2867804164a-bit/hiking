@@ -1,0 +1,54 @@
+/* The selected destination expands in place, keeping every icon within thumb reach. */
+.multiplayer .top #nav{display:flex;align-items:center;gap:3px;min-width:0}
+.multiplayer #nav .nav{display:flex;flex-flow:row nowrap;gap:0;align-items:center;justify-content:center;min-width:0;color:#475b56;padding:0 9px;border-radius:18px;transition:flex .32s cubic-bezier(.2,.8,.2,1),color .2s,background .2s}
+.multiplayer #nav .nav span{display:block;overflow:hidden;max-width:0;opacity:0;white-space:nowrap;transition:max-width .32s,opacity .24s,margin .32s}
+.multiplayer #nav .nav.active{background:#244d42;color:white}
+.multiplayer #nav .nav.active span{max-width:4em;opacity:1;margin-left:6px}
+.multiplayer #nav .nav:after{display:none}
+@media(max-width:750px){
+  .multiplayer .top #nav{position:fixed;left:max(7px,env(safe-area-inset-left));right:max(7px,env(safe-area-inset-right));bottom:max(7px,env(safe-area-inset-bottom));width:auto;border:1px solid #cbd8cf;background:#fffffff5;border-radius:22px;box-shadow:0 5px 22px #203d3826;padding:4px;gap:0}
+  .multiplayer #nav .nav{flex:1 1 0;min-height:46px;padding:0;line-height:1;font-size:13px}
+  .multiplayer #nav .nav.active{flex:1.9 1 0}
+  .multiplayer #nav .nav .ico{height:20px;width:20px}
+  .multiplayer main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+@media(min-width:751px){.multiplayer #nav .nav{min-height:41px;min-width:40px;color:#e2eee8}.multiplayer #nav .nav.active{color:#16392e;background:#d8eddf}}
+.activity-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}.activity-tile{display:flex;align-items:center;justify-content:center;gap:7px;padding:13px 2px;border:1px solid #d5e0d8;border-radius:15px;background:#fafffa;color:#305a46}.activity-tile .ico{width:18px}
+.summit-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;color:#fff;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:clamp(22px,4vw,42px);background-size:cover;background-position:center}
+.club-hero{min-height:clamp(170px,26vw,260px);background-image:linear-gradient(90deg,#0c2b29cb,#19332e32),url('/season-summer.jpg')}
+.summit-hero h1{color:white;font-size:clamp(26px,4vw,42px);letter-spacing:.03em;margin:0;overflow-wrap:anywhere}
+.summit-hero p{color:#eff8f5;margin:7px 0 0}
+.summit-hero-button{align-self:flex-end;background:#fcfff5;border:0;color:#163d32;border-radius:24px;padding:0 16px;min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-weight:700}
+.circle-strip,.summit-profile-tabs{display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:thin}
+.circle-strip{margin:17px 0 12px;padding:4px 0 8px}
+.channel{flex:0 0 auto;display:grid;justify-items:center;gap:8px;background:none;border:0;color:#3b4e48;font-weight:600;padding:2px 5px;font-size:13px}
+.channel-art{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;color:white;background:#466e5d center/cover;box-shadow:inset 0 0 0 30px #133b3266}
+.channel[aria-pressed=true] .channel-art{outline:2px solid #305e47;outline-offset:3px}
+.channel-1{background-image:url('/season-spring.jpg')}.channel-2{background-image:url('/season-west.jpg')}.channel-3{background-image:url('/ridge.jpg')}.channel-4{background-image:url('/season-autumn.jpg')}
+.summit-filters,.summit-card footer,.summit-card footer div,.summit-stats,.profile-id,.summit-author,.summit-thread-row,.summit-thread-link{display:flex;align-items:center}
+.summit-filters{gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.summit-chip{background:transparent;border:0;border-radius:16px;min-height:40px;padding:0 12px;color:#41554e}
+.summit-chip[aria-pressed=true]{background:#dcece2;color:#174632;font-weight:700}
+.summit-feed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:14px;align-items:start}
+.summit-card,.summit-profile-info,.summit-inbox{background:#fff;border:1px solid #dae4dd;border-radius:20px;padding:clamp(15px,3vw,24px)}
+.summit-author,.profile-id,.summit-thread-row{gap:10px}
+.summit-author{min-width:0}.summit-author small,.profile-id small,.summit-thread-link small{display:block}.summit-author b,.summit-reply b{overflow-wrap:anywhere}
+button.summit-avatar{border:1px solid #fff8;box-shadow:0 0 0 1px #243e351a;border-radius:50%;width:43px;height:43px;flex:0 0 auto;display:inline-grid;place-items:center;font-weight:750;font-size:18px;padding:0}
+.tone-0{background:#d1e7d9;color:#255840}.tone-1{background:#f3dac8;color:#854825}.tone-2{background:#d2e5ed;color:#295879}.tone-3{background:#e7deef;color:#5c4675}
+.summit-kind{margin-left:auto;color:#49675d;background:#f0f5f0;padding:4px 10px;border-radius:12px;font-size:12px}
+.summit-excerpt{border:0;background:none;width:100%;display:block;text-align:left;padding:15px 0 12px;color:#233731;overflow-wrap:anywhere}
+.summit-excerpt strong{font-size:20px;display:block}.summit-excerpt span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#4c6058;margin-top:6px;white-space:pre-line}
+.summit-excerpt img,.summit-photo{width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin:12px 0 0}.summit-photo{object-fit:contain}
+.summit-card footer{justify-content:space-between;border-top:1px solid #e5ece5;color:#476455;font-size:13px;gap:6px}.summit-card footer div{gap:7px}.liked{color:#99461c!important}
+.summit-body,.summit-reply p,.chat-line p,.summit-profile-info p{white-space:pre-wrap;overflow-wrap:anywhere}
+.summit-reply{display:flex;gap:9px;padding:12px 0;border-bottom:1px solid #e6eae6}.summit-reply p{margin:3px 0}
+.summit-pager{display:flex;justify-content:center;gap:8px;margin-top:12px}
+.profile-hero{min-height:165px;border-radius:20px 20px 0 0;background-image:linear-gradient(0deg,#173c39de,#17333524),url('/ridge.jpg');background-position:center 44%}
+.profile-id{min-width:0}.profile-id .summit-avatar{width:60px;height:60px;border-width:3px;font-size:26px}.profile-id small{color:#e5f1eb}
+.summit-profile-info{border-top:none;border-radius:0 0 20px 20px}.summit-profile-info p{margin:0 0 12px}.summit-stats{gap:22px;margin:10px 0 15px;flex-wrap:wrap}.summit-stats span{font-size:13px;color:#536b61}.summit-stats b{font-size:20px;color:#173a2d;margin-right:5px}
+.summit-profile-tabs{margin:14px 0}.summit-account-section{margin-bottom:15px}.summit-status{color:#566b61;padding:12px 4px}
+.summit-list-link{width:100%;background:#fff;border:0;border-bottom:1px solid #dee7e1;text-align:left;padding:13px 10px;color:#254638;overflow-wrap:anywhere}
+.summit-thread-row{border-bottom:1px solid #e2e9e1;padding:8px 0}.summit-thread-link{flex:1;min-width:0;background:none;border:0;text-align:left;justify-content:space-between;gap:12px;padding:5px;color:#273f36}.summit-thread-link span{min-width:0}.summit-thread-link small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.summit-thread-link span:last-child{flex:none;text-align:right}.summit-thread-link time{color:#61766c;font-size:12px}.summit-thread-link i{display:block;width:fit-content;margin-left:auto;background:#255b48;color:white;border-radius:20px;padding:1px 7px;font:600 12px/1.5 sans-serif}
+.chat-lines{max-height:min(36dvh,380px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;margin:12px 0}.chat-line{align-self:flex-start;max-width:84%}.chat-line.sent{align-self:flex-end;text-align:right}.chat-line p{background:#edf1eb;border-radius:14px 14px 14px 3px;padding:9px 13px;margin:0;text-align:left}.chat-line.sent p{background:#d3e9da;border-radius:14px 14px 3px 14px}.chat-line small{font-size:11px}.chat-lines~form textarea{min-height:58px}
+@media(prefers-reduced-motion:reduce){.multiplayer #nav .nav,.multiplayer #nav .nav span{transition:none!important;animation:none!important}}
+

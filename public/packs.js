@@ -26,9 +26,24 @@ function validateBook(data){
  if(!seen.has(data.active))throw Error('未找到当前方案');
  return data;
 }
-function commit(){validateBook(book);localStorage.setItem(keyStore,JSON.stringify(book));}
-function change(fn){const before=structuredClone(book);try{fn();commit();}catch(e){book=before;throw e;}}
-function initPacks(){const saved=localStorage.getItem(keyStore);book=saved?validateBook(JSON.parse(saved)):fresh();if(!saved)commit();}
+let bookRevision=0,bookOwner=0,bookBusy=false,bookGeneration=0;
+function initPacks(){book=fresh();}
+function receiveBook(owner,remote){
+ if(book&&bookOwner===owner&&bookRevision===(remote?.revision||0))return;
+ bookOwner=owner;bookRevision=remote?.revision||0;book=remote?.book?validateBook(remote.book):fresh();
+}
+async function change(fn){
+ if(bookBusy)throw Error('正在保存上一项修改');
+ if(!state.online||!state.me||state.me.id!==bookOwner)throw Error('请先登录并连接服务器');
+ const old=structuredClone(book);const freshAccount=bookRevision===0;
+ bookBusy=true;++bookGeneration;
+ try{
+  fn();validateBook(book);
+  const changed=book.plans.filter(p=>freshAccount||JSON.stringify(p)!==JSON.stringify(old.plans.find(o=>o.id===p.id)));
+  const res=await api('book',{owner:bookOwner,active:book.active,revision:bookRevision,changed});bookRevision=res.revision;
+ }catch(e){book=old;throw e;}
+ finally{bookBusy=false;++bookGeneration;}
+}
 const sum=(a,fn)=>a.reduce((n,x)=>n+fn(x),0);
 const mass=i=>i.qty*i.grams;
 const weight=g=>`${num(g)} g`;
@@ -41,17 +56,17 @@ function drawPacks(){
  const hero=`<section class="hero"><button class="btn switch small" data-act="plan-switch">${icon('swap')}切换方案</button><div><div class="over">${p.sample?'示例方案':'当前方案'} · PACK LIST</div><h2>${esc(p.name)}</h2><div class="meta"><span class="metaitem">${icon('pin')}${esc(p.region||'未设目的地')}</span><span class="metaitem">${icon('calendar')}${esc(p.tag||'未设标签')}</span></div></div></section>`;
  const summary=`<section class="panel summary"><div class="summary-head"><h2>基础重量</h2>${icon('scale')}</div><div class="weightbig">${kg(tot[0])}<small>kg</small></div><div class="over">BASE WEIGHT</div><div class="stack">${tot.map((n,i)=>`<i style="width:${allW?100*n/allW:0}%;background:${colors[i]}"></i>`).join('')}</div><div class="legend">${modes.map((m,i)=>`<div><i class="dot" style="background:${colors[i]}"></i>${m}<b>${kg(tot[i])} kg</b></div>`).join('')}</div></section>`;
  const rows=shown.map(i=>`<div class="row"><input type="checkbox" data-check="${esc(i.id)}" aria-label="已打包 ${esc(i.name)}" ${i.checked?'checked':''}><span class="catmark c${cats.indexOf(i.category)%4}">${icon(catIcon[cats.indexOf(i.category)])}</span><div class="grow"><strong>${esc(i.name)}</strong><small>${esc(i.brand)} · ${esc(i.category)} · ${i.mode}${i.qty>1?' · ×'+i.qty:''}</small></div><span class="mass">${weight(mass(i))}</span>${ib('编辑 '+i.name,'item-edit',i.id,'edit')}</div>`).join('');
- app.innerHTML=title('PACK PLANNER','我的行囊',controls)+`<div class="layout">${hero}${summary}</div><div class="layout content"><section class="panel pad"><div class="sectionhead"><h2>装备清单</h2>${button('添加装备','add-menu','','btn primary small','plus')}</div><div class="chips">${['全部',...modes].map(m=>button(m+(m==='全部'?' '+items.length:''),'pack-filter',m,'chip '+(state.packFilter===m?'on':''))).join('')}</div><div class="list">${rows||empty('pack','清单里还没有这类装备','从公共装备库选一件，或录入自己的实测重量。')}</div></section><aside class="side"><section class="panel pad"><div class="sectionhead"><h2>${icon('check')}打包进度</h2></div><div class="progressnum">${packed} <small>/ ${count} 件</small></div><div class="bar"><i style="width:${count?100*packed/count:0}%"></i></div><div class="between spaced"><small>出发背包重量</small><b>${kg(carried)} kg</b></div><small>基础装备与消耗品合计</small></section><section class="panel pad"><div class="sectionhead"><h2>${icon('chart')}基础重量分布</h2></div>${catWeights.map(([c,n])=>`<div class="breakrow"><div class="between"><span>${c}</span><b>${weight(n)}</b></div><div class="bar"><i style="width:${100*n/tot[0]}%"></i></div></div>`).join('')||'<small>添加基础装备后显示分类。</small>'}</section><section class="panel pad"><h2>方案管理</h2><div class="wrap management">${button('编辑','plan-edit','','btn small','edit')}${button('复制','plan-copy','','btn small','copy')}${button('备份与恢复','backup','','btn small')}</div><small class="spaced" style="display:block">保存在此浏览器 · 可离线整理</small></section></aside></div>`;
- app.querySelectorAll('[data-check]').forEach(box=>box.onchange=()=>{change(()=>p.items.find(i=>i.id===box.dataset.check).checked=box.checked);drawPacks();});
+ app.innerHTML=title('PACK PLANNER','我的行囊',controls)+`<div class="layout">${hero}${summary}</div><div class="layout content"><section class="panel pad"><div class="sectionhead"><h2>装备清单</h2>${button('添加装备','add-menu','','btn primary small','plus')}</div><div class="chips">${['全部',...modes].map(m=>button(m+(m==='全部'?' '+items.length:''),'pack-filter',m,'chip '+(state.packFilter===m?'on':''))).join('')}</div><div class="list">${rows||empty('pack','清单里还没有这类装备','从公共装备库选一件，或录入自己的实测重量。')}</div></section><aside class="side"><section class="panel pad"><div class="sectionhead"><h2>${icon('check')}打包进度</h2></div><div class="progressnum">${packed} <small>/ ${count} 件</small></div><div class="bar"><i style="width:${count?100*packed/count:0}%"></i></div><div class="between spaced"><small>出发背包重量</small><b>${kg(carried)} kg</b></div><small>基础装备与消耗品合计</small></section><section class="panel pad"><div class="sectionhead"><h2>${icon('chart')}基础重量分布</h2></div>${catWeights.map(([c,n])=>`<div class="breakrow"><div class="between"><span>${c}</span><b>${weight(n)}</b></div><div class="bar"><i style="width:${100*n/tot[0]}%"></i></div></div>`).join('')||'<small>添加基础装备后显示分类。</small>'}</section><section class="panel pad"><h2>方案管理</h2><div class="wrap management">${button('编辑','plan-edit','','btn small','edit')}${button('复制','plan-copy','','btn small','copy')}${button('备份与恢复','backup','','btn small')}</div><small class="spaced" style="display:block">修改会自动保存到当前账号</small></section></aside></div>`;
+ app.querySelectorAll('[data-check]').forEach(box=>box.onchange=async()=>{try{await change(()=>p.items.find(i=>i.id===box.dataset.check).checked=box.checked);}catch(e){toast(e.message);}drawPacks();});
 }
 actions['pack-filter']=m=>{state.packFilter=m;drawPacks();};
 actions['plan-switch']=()=>pop('切换方案',book.plans.map(p=>`<div class="row"><div class="grow"><strong>${esc(p.name)}</strong><small>${esc(p.region)} · ${p.items.length} 项</small></div>${button(p.id===book.active?'使用中':'选用','use-plan',p.id,'btn small')}</div>`).join(''));
-actions['use-plan']=id=>{change(()=>book.active=id);state.packFilter='全部';close();drawPacks();};
+actions['use-plan']=async id=>{await change(()=>book.active=id);state.packFilter='全部';close();drawPacks();};
 function planEditor(mode){
  const old=current(),p=mode==='new'?{name:'',region:'',tag:''}:old;
- pop({new:'新建方案',edit:'编辑方案',copy:'复制方案'}[mode],form(field('方案名称',inp('name',p.name+(mode==='copy'?' · 副本':'')))+field('目的地',inp('region',p.region,50,false))+field('行程标签',inp('tag',p.tag,50,false)),mode==='edit'?'保存修改':'创建方案'),d=>{
+ pop({new:'新建方案',edit:'编辑方案',copy:'复制方案'}[mode],form(field('方案名称',inp('name',p.name+(mode==='copy'?' · 副本':'')))+field('目的地',inp('region',p.region,50,false))+field('行程标签',inp('tag',p.tag,50,false)),mode==='edit'?'保存修改':'创建方案'),async d=>{
   const name=d.name.trim();if(!name)throw Error('请填写方案名称');
-  change(()=>{let plan=old;if(mode!=='edit'){plan={id:uid(),items:mode==='copy'?old.items.map(i=>({...i,id:uid(),checked:false})):[]};book.plans.push(plan);book.active=plan.id;}Object.assign(plan,{name,sample:false,region:d.region.trim(),tag:d.tag.trim()});});
+  await change(()=>{let plan=old;if(mode!=='edit'){plan={id:uid(),items:mode==='copy'?old.items.map(i=>({...i,id:uid(),checked:false})):[]};book.plans.push(plan);book.active=plan.id;}Object.assign(plan,{name,sample:false,region:d.region.trim(),tag:d.tag.trim()});});
   state.packFilter='全部';close();drawPacks();toast('方案已保存');});
 }
 for(const mode of ['new','edit','copy'])actions['plan-'+mode]=()=>planEditor(mode);
@@ -60,18 +75,18 @@ actions['goto-catalog']=()=>{close();go('catalog');};
 function itemEditor(i,existing){
  const x=i||{name:'',brand:'',category:'配件',grams:'',qty:1,mode:'基础'};
  const body=field('装备名称',inp('name',x.name))+field('品牌或来源',inp('brand',x.brand,65,false))+`<div class="pair">${field('装备分类',sel('category',x.category,cats))}${field('重量归属',sel('mode',x.mode||'基础',modes))}</div><div class="pair">${field('单件重量（克）',`<input name="grams" type="number" min="0" max="100000" step="0.01" value="${esc(x.grams)}" required>`)}${field('数量',`<input name="qty" type="number" min="1" max="999" value="${esc(x.qty||1)}" required>`)}</div>`+(x.spec?`<small>参考规格 · ${esc(x.spec)}</small>`:'');
- pop(existing?'编辑装备':'添加装备',form(body,existing?'保存修改':'加入当前方案')+(existing?`<div class="between spaced">${button('从方案移除','delete-item',x.id,'bare')}${button('投稿到公共库','share-item',x.id,'bare')}</div>`:''),d=>{
+ pop(existing?'编辑装备':'添加装备',form(body,existing?'保存修改':'加入当前方案')+(existing?`<div class="between spaced">${button('从方案移除','delete-item',x.id,'bare')}${button('投稿到公共库','share-item',x.id,'bare')}</div>`:''),async d=>{
  const next={...x,id:existing?x.id:uid(),name:d.name.trim(),brand:d.brand.trim(),category:d.category,grams:Number(d.grams),qty:Number(d.qty),mode:d.mode,checked:existing?x.checked:false};
- change(()=>{const arr=current().items;if(existing)arr[arr.findIndex(a=>a.id===x.id)]=next;else arr.push(next);});
+ await change(()=>{const arr=current().items;if(existing)arr[arr.findIndex(a=>a.id===x.id)]=next;else arr.push(next);});
  close();if(state.page==='packs')drawPacks();toast('已保存到「'+current().name+'」');});
 }
 actions['item-new']=()=>itemEditor();actions['item-edit']=id=>itemEditor(current().items.find(i=>i.id===id),true);
 actions['delete-item']=id=>pop('移除此件装备？',`<p>将从「${esc(current().name)}」的清单移除。</p>${button('确认移除','confirm-del',id,'btn danger')}`);
-actions['confirm-del']=id=>{change(()=>current().items=current().items.filter(i=>i.id!==id));close();drawPacks();};
+actions['confirm-del']=async id=>{await change(()=>current().items=current().items.filter(i=>i.id!==id));close();drawPacks();};
 actions['share-item']=id=>{const x=current().items.find(i=>i.id===id);signed(()=>submission('装备',{title:x.name,region:x.brand,gear:{grams:x.grams,category:x.category,spec:x.spec||''}}));};
-actions.backup=()=>pop('备份与恢复',`<div class="form"><p>导出本机所有方案和勾选状态。导入后会作为新方案加入。</p>${button('下载方案备份','export','','btn primary')}<label class="field">导入山序 JSON 备份<input id="restore" type="file" accept=".json,application/json"></label>${button('导入方案','restore')}</div>`);
+actions.backup=()=>pop('备份与恢复',`<div class="form"><p>导出当前账号的所有方案和勾选状态。导入后会作为新方案加入。</p>${button('下载方案备份','export','','btn primary')}<label class="field">导入山序 JSON 备份<input id="restore" type="file" accept=".json,application/json"></label>${button('导入方案','restore')}</div>`);
 actions.export=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(book,null,2)],{type:'application/json'}));a.href=url;a.download='山序行囊-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};
-actions.restore=async()=>{const f=el('restore').files[0];if(!f||f.size>4e6)throw Error('请选择 4 MB 以内的备份');const b=validateBook(JSON.parse(await f.text()));change(()=>{for(const p of b.plans)book.plans.push({...p,id:uid(),name:(p.name.slice(0,58)+' · 导入')});book.active=book.plans.at(-1).id;});close();drawPacks();toast('已导入 '+b.plans.length+' 个方案');};
+actions.restore=async()=>{const f=el('restore').files[0];if(!f||f.size>4e6)throw Error('请选择 4 MB 以内的备份');const b=validateBook(JSON.parse(await f.text()));await change(()=>{for(const p of b.plans)book.plans.push({...p,id:uid(),name:(p.name.slice(0,58)+' · 导入')});book.active=book.plans.at(-1).id;});close();drawPacks();toast('已导入 '+b.plans.length+' 个方案');};
 function allGear(){return state.catalog.concat(state.posts.filter(p=>p.kind==='装备').map(p=>({id:'post-'+p.id,brand:p.region,name:p.title,...p.gear,postId:p.id})));}
 const gearPageSize=36;
 let gearPage=1;
@@ -94,4 +109,4 @@ function drawCatalog(){
  catalogCards();el('new-light-gear').onchange=e=>{newLightGearOnly=e.target.checked;gearPage=1;catalogCards();revealContent(el('catalog-cards'));};el('gear-brand').onchange=e=>{state.gearBrand=e.target.value;gearPage=1;catalogCards();};el('search').oninput=e=>{state.search=e.target.value.trim();gearPage=1;catalogCards();};
 }
 actions['lib-cat']=c=>{state.libraryCat=c;gearPage=1;drawCatalog();};
-actions['catalog-add']=id=>{const x=allGear().find(i=>i.id===id);itemEditor({...x,catalogId:x.id,mode:x.category==='补给'?'消耗':'基础',qty:1});};
+actions['catalog-add']=id=>signed(()=>{const x=allGear().find(i=>i.id===id);itemEditor({...x,catalogId:x.id,mode:x.category==='补给'?'消耗':'基础',qty:1});});
