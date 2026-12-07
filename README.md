@@ -30,14 +30,14 @@ hiking/
 
 | 负责人 | 负责方向 | 专属修改文件（互不交叉） |
 | :--- | :--- | :--- |
-| **成员 A（你）** | **UI 与前端交互**：页面排版、配色字体、按钮/弹窗/卡片样式、动画与响应式适配 | `public/index.html`、`public/style.css`、`public/ui.js`、`public/app.js`、各页面渲染模板（`packs.js` / `center.js` / `atlas.js` / `community.js` / `globe.js` 的界面部分） |
-| **成员 B（朋友）** | **数据与后端逻辑**：数据库表结构、`/api/*` 接口、GPX/照片解析、审核规则、装备库与路线数据维护 | `business.js`、`public/catalog.json`、`public/routes.json`、`public/photo-sources.json` |
+| **AM** | **UI 与前端交互**：页面排版、配色字体、按钮/弹窗/卡片样式、动画与响应式适配 | `public/index.html`、`public/style.css`、`public/ui.js`、`public/app.js`、各页面渲染模板（`packs.js` / `center.js` / `atlas.js` / `community.js` / `globe.js` 的界面部分） |
+| **JY** | **数据与后端逻辑**：数据库表结构、`/api/*` 接口、GPX/照片解析、审核规则、装备库与路线数据维护 | `business.js`、`public/catalog.json`、`public/routes.json`、`public/photo-sources.json` |
 
 > **协作小约定**：UI 需要新数据时，先由成员 B 在 `business.js` 或 JSON 里加好接口/字段并告知字段名，成员 A 再去前端页面里渲染展示，避免两人同时改同一个 `.js` 文件导致冲突。
 
 ## 新手防打架协作流程（GitHub Desktop）
 
-1. **各自建分支，不直接改 `main`**：你建 `dev-ui`，朋友建 `dev-data`。
+1. **各自建分支，不直接改 `main`**：AM `dev-ui`，JY建 `dev-data`。
 2. **每次开始前先点 `Fetch origin` / `Pull`**：确保自己手上是最新代码。
 3. **只改自己分工表里的文件**：改完后在 GitHub Desktop 写一句改动说明，点 **Commit** → **Push**。
 4. **合并到 `main`**：在 GitHub 网页端发起 **Pull Request (PR)**，双方确认无误后再点合并。
