@@ -35,6 +35,16 @@
 .summit-author{min-width:0}.summit-author small,.profile-id small,.summit-thread-link small{display:block}.summit-author b,.summit-reply b{overflow-wrap:anywhere}
 button.summit-avatar{border:1px solid #fff8;box-shadow:0 0 0 1px #243e351a;border-radius:50%;width:43px;height:43px;flex:0 0 auto;display:inline-grid;place-items:center;font-weight:750;font-size:18px;padding:0}
 .tone-0{background:#d1e7d9;color:#255840}.tone-1{background:#f3dac8;color:#854825}.tone-2{background:#d2e5ed;color:#295879}.tone-3{background:#e7deef;color:#5c4675}
+.summit-avatar,.member-initial,.portrait-preview{position:relative;overflow:hidden}
+.portrait-image{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+.invite-peer{display:flex;align-items:center;gap:10px;min-width:0}
+.invite-peer h3{overflow-wrap:anywhere;margin:0}
+.invitation-card .tag{flex:none}
+.portrait-editor{display:flex;align-items:center;gap:14px}
+.portrait-preview{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:22px}
+.portrait-editor .field{flex:1;min-width:0}
+.portrait-editor input{max-width:100%}
+#portrait-reset[hidden]{display:none}
 .summit-kind{margin-left:auto;color:#49675d;background:#f0f5f0;padding:4px 10px;border-radius:12px;font-size:12px}
 .summit-excerpt{border:0;background:none;width:100%;display:block;text-align:left;padding:15px 0 12px;color:#233731;overflow-wrap:anywhere}
 .summit-excerpt strong{font-size:20px;display:block}.summit-excerpt span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#4c6058;margin-top:6px;white-space:pre-line}

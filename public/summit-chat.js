@@ -11,7 +11,7 @@ async function loadInbox(){
   try{
     const threads=await api('social/inbox');
     if(seq!==inboxLoad||!target.isConnected||state.me?.id!==owner)return;
-    target.innerHTML=threads.length?threads.map(p=>'<div class="summit-thread-row">'+summitAvatar(p.id,p.name,p.tint)+'<button class="summit-thread-link" data-act="summit-chat" data-key="'+p.id+'"><span><b>'+esc(p.name)+'</b><small>'+esc(p.body)+'</small></span><span><time>'+esc(stamp(p.created))+'</time>'+(p.unread?'<i aria-label="'+p.unread+'条未读">'+p.unread+'</i>':'')+'</span></button></div>').join(''):empty('message','还没有私聊','在社区或组队页点山友头像，再选「与其聊天」。',button('去山友社区','summit-explore','','btn primary'));
+    target.innerHTML=threads.length?threads.map(p=>'<div class="summit-thread-row">'+summitAvatar(p.id,p.name,p.tint,p.avatarKey)+'<button class="summit-thread-link" data-act="summit-chat" data-key="'+p.id+'"><span><b>'+esc(p.name)+'</b><small>'+esc(p.body)+'</small></span><span><time>'+esc(stamp(p.created))+'</time>'+(p.unread?'<i aria-label="'+p.unread+'条未读">'+p.unread+'</i>':'')+'</span></button></div>').join(''):empty('message','还没有私聊','在社区或组队页点山友头像，再选「与其聊天」。',button('去山友社区','summit-explore','','btn primary'));
   }catch(e){loadFailure(target,e,button('重试','summit-inbox'));}
 }
 actions['summit-inbox']=loadInbox;
@@ -21,7 +21,7 @@ actions['summit-activity']=kind=>signed(async()=>{
   try{
     const rows=await api('social/activity?scope='+encodeURIComponent(kind));
     if(!target.isConnected)return;
-    target.innerHTML=rows.length?rows.map(r=>'<div class="summit-thread-row">'+summitAvatar(r.uid,r.name,r.tint)+'<div><b>'+esc(r.name)+'</b>'+(r.pid?button(r.title,'summit-topic',r.pid,'summit-list-link'):'')+(r.body?'<p class="summit-body">'+esc(r.body)+'</p>':'')+'</div></div>').join(''):statusBlock('暂无'+kind);
+    target.innerHTML=rows.length?rows.map(r=>'<div class="summit-thread-row">'+summitAvatar(r.uid,r.name,r.tint,r.avatarKey)+'<div><b>'+esc(r.name)+'</b>'+(r.pid?button(r.title,'summit-topic',r.pid,'summit-list-link'):'')+(r.body?'<p class="summit-body">'+esc(r.body)+'</p>':'')+'</div></div>').join(''):statusBlock('暂无'+kind);
   }catch(e){loadFailure(target,e,button('重试','summit-activity',kind));}
 });
 actions['summit-explore']=()=>go('club');
@@ -65,7 +65,7 @@ actions['summit-chat']=id=>signed(async()=>{
   try{
     const {user:p}=await api('social/member?id='+peer);
     if(!pending.isConnected||!dialog.open||state.me?.id!==owner)return;
-    pop('与'+p.name+'聊天','<div class="summit-author">'+summitAvatar(p.id,p.name,p.tint)+'<b>'+esc(p.name)+'</b></div>'+
+    pop('与'+p.name+'聊天','<div class="summit-author">'+summitAvatar(p.id,p.name,p.tint,p.avatarKey)+'<b>'+esc(p.name)+'</b></div>'+
       '<button type="button" id="chat-earlier" class="bare" hidden>查看更早消息</button><div id="chat-lines" class="chat-lines" role="log" aria-label="私聊消息" aria-live="polite"></div><small id="chat-status" role="status">正在读取…</small>'+
       form(field('消息',area('body','',1200,1)),'发送消息'),async(d,f)=>{
         if(!currentThread(t))return;
