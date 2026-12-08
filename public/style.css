@@ -141,7 +141,9 @@ body[data-page=field] .cards{grid-template-columns:repeat(auto-fit,minmax(min(10
 
 
 /* Shared-service workspace */
-.multiplayer .brand b{font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.03em;border-left:1px solid #66838a;padding-left:9px}
+.brand-name{display:grid;gap:2px;line-height:1}
+.brand-name strong{font-size:.85em;letter-spacing:.07em}
+.multiplayer .brand-name b{display:block;font:800 10px/1.1 "Arial Narrow",Arial,sans-serif;letter-spacing:.13em;color:#e4efe6}
 .multiplayer .account{min-width:44px;background:#294553;color:#f2fafa;border:1px solid #56707a;border-radius:100px;max-width:195px}
 .member-initial,.member-card .avatar{display:inline-grid;place-items:center;background:#cef1e2;color:#205349;font-weight:750}
 .member-initial{width:25px;height:25px;border-radius:50%;flex:none}.member-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

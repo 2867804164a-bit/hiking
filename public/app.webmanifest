@@ -1,1 +1,30 @@
-{"id":"/","name":"山序 Trailpack 徒步行囊","short_name":"山序","lang":"zh-CN","start_url":"/","display":"standalone","background_color":"#f3f6f6","theme_color":"#112936","icons":[{"src":"/mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+  "id": "/",
+  "name": "山径行囊 Ridgefold",
+  "short_name": "山径行囊",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f6f6",
+  "theme_color": "#112936",
+  "icons": [
+    {
+      "src": "/mark.svg?v=ridgefold",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/ridgefold-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ridgefold-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

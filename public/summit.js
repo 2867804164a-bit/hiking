@@ -7,13 +7,14 @@ function renderSummitNav(page){
   const nav=el('nav');
   if(!nav.childElementCount){
     nav.setAttribute('aria-label','主导航');
-    const short={packs:'行囊',catalog:'装备',field:'记录',team:'组队',club:'社区',messages:'消息',center:'我的'};
-    nav.innerHTML=tabs.map(([key,label,ic])=>'<a class="nav" href="#'+key+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'<span>'+short[key]+'</span></a>').join('');
+    const primary=['home','team','club','messages','center'];
+    const short={home:'首页',team:'组队',club:'社区',messages:'消息',center:'我的'};
+    nav.innerHTML=primary.map(id=>tabs.find(t=>t[0]===id)).map(([key,label,ic])=>'<a class="nav" href="#'+key+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'<span>'+short[key]+'</span></a>').join('');
   }
   for(const link of nav.children){
-    const active=link.hash==='#'+page;
+    const active=link.hash==='#'+(['catalog','packs','field','tracks'].includes(page)?'home':page);
     link.classList.toggle('active',active);
-    if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+    if(active)link.setAttribute('aria-current',link.hash==='#'+page?'page':'location');else link.removeAttribute('aria-current');
   }
 }
 function avatarFace(id,name,key){
