@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="17" fill="#244b52"/><g stroke="#b8f1d4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 44 26 18l12 19 6-10 11 17H35L25 29l-9 15z"/><path d="m22 25 4 2 4-2"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">山径行囊 Ridgefold</title>
+  <rect width="320" height="320" rx="48" fill="#FBF6EB"/>
+  <g fill="#194527">
+    <path d="M32 104 113 64v83l-15 15-21-12-45 54Z"/>
+    <path d="M118 64 180 93v55l-36-29-26 28Z"/>
+    <path d="m228 74 60 33v75l-32-34-28 16Z"/>
+    <path d="m32 222 47-53 22 12 12-13v53l-81 35Z"/>
+    <path d="m118 163 26-28 36 27v88l-62-29Z"/>
+    <path d="M185 166 205 182l22-14v54l-42 27Z"/>
+    <path d="m231 167 23-12 34 38v55l-57-26Z"/>
+  </g>
+  <path fill="#D85C08" d="M185 93 226 74v84l-21 13-20-16Z"/>
+</svg>
