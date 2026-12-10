@@ -106,7 +106,7 @@ function registeredPlaces(){
 }
 function drawTeam(){
  const people=state.teamTab==='people';
- const heading=teamHeader(false)+teamNavigation()+myRouteCard()+(state.teamTab==='inbox'?'':registeredPlaces());
+ const heading=teamHeader()+teamNavigation()+myRouteCard()+(state.teamTab==='inbox'?'':registeredPlaces());
  if(state.teamTab==='map'){
   app.innerHTML=heading+atlasLayout();
   startAtlas();return;
