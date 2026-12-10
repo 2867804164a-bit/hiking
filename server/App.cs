@@ -94,10 +94,8 @@ static class App {
             Console.OutputEncoding=new UTF8Encoding(false);
             string data=Environment.GetEnvironmentVariable("TRAILPACK_DATA");
             if(string.IsNullOrWhiteSpace(data))data=Path.Combine(Home,"用户数据");
-            if(args.Length>0&&(args[0]=="data"||args[0]=="roles"))
-                return Maintenance.Run(data,args[0]=="roles",args.Length>1?args[1]:null,args.Length>2?args[2]:null);
-            if(args.Length>0&&args[0]=="staff")
-                return Maintenance.Run(data,true,"grant",args.Length>1?args[1]:null);
+            if(args.Length>0&&args[0]=="data")
+                return Maintenance.Run(data,args.Length>1?args[1]:null);
             string url=(Environment.GetEnvironmentVariable("TRAILPACK_PUBLIC_ORIGIN")??Setting("固定域名.txt")).Trim();
             string token=Path.Combine(Home,"联网设置","隧道令牌.txt");
             bool named=Setting("隧道令牌.txt")!="";

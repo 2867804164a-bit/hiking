@@ -188,9 +188,9 @@ function drawAccountCenter(){
   header.innerHTML=noticeLoading();
   api('social/member?id='+id).then(d=>{
     if(!header.isConnected||state.me?.id!==id)return;
-    header.innerHTML=profileHero(d.user,true)+'<div class="summit-profile-tabs">'+['行囊','社区','投稿','履历'].map(x=>socialButton(x,'summit-account-tab',x,x===accountSection)).join('')+'</div>';
+    header.innerHTML=profileHero(d.user,true)+'<div class="summit-profile-tabs">'+['行囊','社区','记录','履历'].map(x=>socialButton(x,'summit-account-tab',x,x===accountSection)).join('')+'</div>';
     if(accountSection==='社区')section.innerHTML=memberTopics(d.topics);
-    if(accountSection==='投稿')section.innerHTML=state.mine.length?state.mine.map(postCard).join(''):statusBlock('还没有提交过山野记录');
+    if(accountSection==='记录')section.innerHTML=state.mine.length?state.mine.map(postCard).join(''):statusBlock('还没有发布过山野记录');
     if(accountSection==='履历')section.innerHTML=reportRows(d.trips)+button('查看组队登记','summit-registrations','','btn small');
   }).catch(e=>loadFailure(header,e,button('重新读取主页','summit-account-tab',accountSection)));
   app.append(server,game);
