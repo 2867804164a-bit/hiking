@@ -61,10 +61,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
 dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
 function auth(mode='login',next){
  const reg=mode==='register';
- pop(reg?'注册山序账号':'登录山序',form(`${field('昵称','<input name="name" minlength="2" maxlength="24" required autocomplete="username">')}${field('密码','<input name="password" type="password" minlength="8" maxlength="128" required autocomplete="'+(reg?'new-password':'current-password')+'">')}<small>账号用于此山序服务内的投稿、审核与组队。</small>`,reg?'注册并登录':'登录')+`<div class="spaced">${button(reg?'已有账号，去登录':'创建新账号','auth-toggle','','bare')}</div>`,async d=>{
+ pop(reg?'注册山序账号':'登录山序',form(`${field('昵称','<input name="name" minlength="2" maxlength="24" required autocomplete="username">')}${field('密码','<input name="password" type="password" minlength="8" maxlength="128" required autocomplete="'+(reg?'new-password':'current-password')+'">')}<small>账号用于此山序服务内的记录发布、行囊同步与组队。</small>`,reg?'注册并登录':'登录')+`<div class="spaced">${button(reg?'已有账号，去登录':'创建新账号','auth-toggle','','bare')}</div>`,async d=>{
  await api(mode,d);close();await reload();if(next)await next();else toast(reg?'账号已创建':'已登录');});
  actions['auth-toggle']=()=>auth(reg?'login':'register',next);
 }
 function signed(fn){if(state.me)return fn();auth('login',fn);}
-actions.account=()=>{if(!state.me)return auth();pop(state.me.name,`<p class="member-role">${state.me.staff?'工作人员账号':'山友账号'}</p><div class="member-actions">${button('我的投稿','my-posts','','member-action','trail')}${button('组队邀请','inbox','','member-action','message')}</div>${button('退出登录','logout','','btn danger member-logout')}`);};
+actions.account=()=>{if(!state.me)return auth();pop(state.me.name,`<p class="member-role">山友账号</p><div class="member-actions">${button('我的记录','my-posts','','member-action','trail')}${button('组队邀请','inbox','','member-action','message')}</div>${button('退出登录','logout','','btn danger member-logout')}`);};
 actions.logout=async()=>{await api('logout',{});close();await reload();toast('已退出账号');};

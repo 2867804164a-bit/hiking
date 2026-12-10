@@ -1,6 +1,6 @@
 # 山序 Trailpack（多人版）
 
-面向徒步场景的轻量级行囊规划、装备图鉴、山野记录核验与队友匹配工具。
+面向徒步场景的轻量级行囊规划、装备图鉴、山野记录轨迹分享与队友匹配工具。
 
 ## 目录结构（源码与资源已解包整理）
 
@@ -14,11 +14,11 @@ hiking/
 │   ├── app.js           # 多人版入口与分享功能
 │   ├── packs.js         # 【我的行囊】方案管理、克重计算与本地备份
 │   ├── catalog.json     # 【装备库】86 品牌 2,314 件装备数据
-│   ├── community.js     # 【山野记录】经历/路线/交通/装备投稿与审核流程
+│   ├── community.js     # 【山野记录】经历/路线/交通/装备发布与可见范围管理
 │   ├── globe.js         # 【找队友】3D 地球渲染
 │   ├── atlas.js         # 【找队友】目的地路线面板与组队匹配
 │   ├── routes.json      # 【找队友】200 条内置徒步路线
-│   └── center.js        # 【个人中心】账号登录、云端方案同步、我的投稿与邀请
+│   └── center.js        # 【个人中心】账号登录、云端方案同步、我的记录与邀请
 ├── docs/
 │   └── 使用说明.txt     # 原版运行与部署说明
 └── .gitignore           # 忽略 exe / dll / 本地数据库 / 压缩包
@@ -31,7 +31,7 @@ hiking/
 | 负责人 | 负责方向 | 专属修改文件（互不交叉） |
 | :--- | :--- | :--- |
 | **AM** | **UI 与前端交互**：页面排版、配色字体、按钮/弹窗/卡片样式、动画与响应式适配 | `public/index.html`、`public/style.css`、`public/ui.js`、`public/app.js`、各页面渲染模板（`packs.js` / `center.js` / `atlas.js` / `community.js` / `globe.js` 的界面部分） |
-| **JY** | **数据与后端逻辑**：数据库表结构、`/api/*` 接口、GPX/照片解析、审核规则、装备库与路线数据维护 | `business.js`、`public/catalog.json`、`public/routes.json`、`public/photo-sources.json` |
+| **JY** | **数据与后端逻辑**：数据库表结构、`/api/*` 接口、GPX/照片解析、记录可见范围、装备库与路线数据维护 | `business.js`、`public/catalog.json`、`public/routes.json`、`public/photo-sources.json` |
 
 > **协作小约定**：UI 需要新数据时，先由成员 JY 在 `business.js` 或 JSON 里加好接口/字段并告知字段名，成员 AM 再去前端页面里渲染展示，避免两人同时改同一个 `.js` 文件导致冲突。
 

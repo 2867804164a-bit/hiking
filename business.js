@@ -2039,16 +2039,14 @@ function handle(method,pathname,id,scope,rawHeaders,raw,ip,origin,isQuick){
  catch(e){res.code=e.status||400;res.setHeader('Content-Type','application/json; charset=utf-8');res.body=JSON.stringify({error:e.status||e instanceof Error?e.message:'操作失败，请检查输入后重试'});}
  return JSON.stringify(res);
 }
-function grant(name){return run('UPDATE users SET staff=1 WHERE name=?',name).changes;}
-
 db.exec(`
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, staff INTEGER DEFAULT 0, profile TEXT);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, profile TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER REFERENCES users(id), expires INTEGER);
-CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, uid INTEGER REFERENCES users(id), kind TEXT, title TEXT, region TEXT, day TEXT, body TEXT, gear TEXT, track TEXT, photo BLOB, status TEXT DEFAULT 'peer', created TEXT DEFAULT CURRENT_TIMESTAMP, previous INTEGER REFERENCES posts(id));
-CREATE TABLE IF NOT EXISTS votes(pid INTEGER REFERENCES posts(id), uid INTEGER REFERENCES users(id), decision TEXT, note TEXT, stage TEXT, PRIMARY KEY(pid,uid,stage));
+CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, uid INTEGER REFERENCES users(id), kind TEXT, title TEXT, region TEXT, day TEXT, body TEXT, gear TEXT, track TEXT, photo BLOB, status TEXT DEFAULT 'live', created TEXT DEFAULT CURRENT_TIMESTAMP, previous INTEGER REFERENCES posts(id));
 CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY, sender INTEGER REFERENCES users(id), recipient INTEGER REFERENCES users(id), note TEXT, state TEXT DEFAULT '待回复', reply TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE UNIQUE INDEX IF NOT EXISTS open_invite ON invites(sender,recipient) WHERE state='待回复';`);
 if(!db.prepare('PRAGMA table_info(posts)').all().some(c=>c.name==='evidence')) db.exec('ALTER TABLE posts ADD COLUMN evidence TEXT');
+db.exec("UPDATE posts SET status='private' WHERE status IN ('peer','staff','back')");
 const savedPlans=makePlanStore(db);
 const one=(sql,...args)=>db.prepare(sql).get(...args);
 const all=(sql,...args)=>db.prepare(sql).all(...args);
@@ -2065,7 +2063,7 @@ function date(val){
 }
 const categories=['背负','庇护','睡眠','炊事','服装','配件','补给'];
 const paces=['休闲','匀速','快走'];
-const publicUser=u=>u?{id:u.id,name:u.name,staff:!!u.staff,profile:u.profile?JSON.parse(u.profile):null}:null;
+const publicUser=u=>u?{id:u.id,name:u.name,profile:u.profile?JSON.parse(u.profile):null}:null;
 
 const authHits=new Map();
 function limitAuth(ip) {
@@ -2084,21 +2082,19 @@ function signIn(res,uid){
   res.setHeader('Set-Cookie','sid='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000'+(publicMode?'; Secure':''));
 }
 
-const selectPosts=`SELECT p.id,p.uid,u.name AS author,s.tint,s.avatar_key AS avatarKey,p.kind,p.title,p.region,p.day,p.body,p.gear,p.track,(p.evidence IS NOT NULL) AS hasEvidence,(p.photo IS NOT NULL) AS hasPhoto,p.status,p.previous,p.created,
-(SELECT count(*) FROM votes v WHERE v.pid=p.id AND v.stage='peer' AND v.decision='yes') AS approvals FROM posts p JOIN users u ON p.uid=u.id LEFT JOIN summit_profiles s ON s.uid=u.id`;
+const selectPosts=`SELECT p.id,p.uid,u.name AS author,s.tint,s.avatar_key AS avatarKey,p.kind,p.title,p.region,p.day,p.body,p.gear,p.track,(p.evidence IS NOT NULL) AS hasEvidence,(p.photo IS NOT NULL) AS hasPhoto,p.status,p.previous,p.created FROM posts p JOIN users u ON p.uid=u.id LEFT JOIN summit_profiles s ON s.uid=u.id`;
 function toPost(p){return {...p,gear:p.gear?JSON.parse(p.gear):null,track:p.track?JSON.parse(p.track):null};}
-function postWithVotes(p){return {...toPost(p),votes:all('SELECT v.decision,v.stage,v.note,u.name AS reviewer,u.id AS reviewerId FROM votes v JOIN users u ON u.id=v.uid WHERE pid=?',p.id)};}
-function canSee(p,u){return p.status==='live' || (u && (p.uid===u.id || p.status==='peer' || (u.staff && p.status==='staff')));}
+function canSee(p,u){return p.status==='live' || (u && p.uid===u.id);}
 function record(input,u){
   const kind=choice(input.kind,['经历','路线','交通','装备']);
+  const status=choice(input.visibility||'live',['live','private']);
   const title=string(input.title,2,65,'标题'), region=string(input.region,1,50,'地区或品牌');
   const day=date(input.day), text=string(input.body,6,2400,'说明');
   if(day>new Date(Date.now()+14*3600000).toISOString().slice(0,10)) fail('记录日期不能晚于今天');
   let previous=null,old=null;
   if(input.previous) {
     old=one('SELECT * FROM posts WHERE id=?',Number(input.previous));
-    if(!old || old.kind!==kind || !((old.uid===u.id && old.status==='back') || (old.status==='live' && (old.uid===u.id || ['交通','路线'].includes(kind))))) fail('此条目无法修订',409);
-    if(one("SELECT id FROM posts WHERE previous=? AND status IN ('peer','staff')",old.id)) fail('已有修订等待审核',409);
+    if(!old || old.kind!==kind || old.uid!==u.id || old.status==='archived') fail('此记录无法编辑',409);
     previous=old.id;
   }
   const own=old?.uid===u.id;
@@ -2109,35 +2105,27 @@ function record(input,u){
     evidence=parsed.gpx;
   } else if(own) {track=old.track;evidence=old.evidence;}
   if(input.photo) photo=readPhoto(input.photo); else if(own) photo=old.photo;
-  if(['经历','路线'].includes(kind) && (!track||!photo)) fail('经历和路线投稿须同时附 GPX 轨迹及现场照片');
+  if(kind==='经历' && !track) fail('请上传 GPX 轨迹');
   if(kind==='装备'){
     const g=input.gear||{};
     if(!Number.isFinite(g.grams)||g.grams<=0||g.grams>50000) fail('装备克重须大于 0 且不超过 50000');
     gear=JSON.stringify({grams:g.grams,category:choice(g.category,categories),spec:string(g.spec,1,120,'称量规格')});
-    if(!photo) fail('请附称重或规格照片供核对');
   }
-  if(!input.consent) fail('请确认投稿材料可供审核及发布');
-  return {id:Number(run('INSERT INTO posts(uid,kind,title,region,day,body,gear,track,photo,previous,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?)',u.id,kind,title,region,day,text,gear,track,photo,previous,evidence).lastInsertRowid)};
-}
-function review(d,u){
-  const p=one('SELECT id,uid,status,kind,previous FROM posts WHERE id=?',Number(d.id));
-  if(!p || !['peer','staff'].includes(p.status)) fail('审核状态已变化，请刷新',409);
-  if(p.uid===u.id) fail('作者不能审核自己的稿件',403);
-  if(p.status==='staff' && !u.staff) fail('需要工作人员复核',403);
-  const decision=choice(d.decision,['yes','back']),note=string(d.note,2,240,'审核意见');
-  if(one('SELECT 1 FROM votes WHERE pid=? AND uid=? AND stage=?',p.id,u.id,p.status)) fail('你已经审核过这版稿件',409);
   db.exec('BEGIN IMMEDIATE');
   try{
-    run('INSERT INTO votes VALUES(?,?,?,?,?)',p.id,u.id,decision,note,p.status);
-    let status=p.status;
-    if(decision==='back') status='back';
-    else if(status==='staff') status='live';
-    else if(one("SELECT count(*) AS n FROM votes WHERE pid=? AND stage='peer' AND decision='yes'",p.id).n>=2)
-      status=['交通','路线'].includes(p.kind)?'staff':'live';
-    if(status==='live' && p.previous) run("UPDATE posts SET status='archived' WHERE id=?",p.previous);
-    run('UPDATE posts SET status=? WHERE id=?',status,p.id);
-    db.exec('COMMIT');return {status};
-  } catch(e){db.exec('ROLLBACK');throw e;}
+    if(previous) run("UPDATE posts SET status='archived' WHERE id=?",previous);
+    const id=Number(run('INSERT INTO posts(uid,kind,title,region,day,body,gear,track,photo,status,previous,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',u.id,kind,title,region,day,text,gear,track,photo,status,previous,evidence).lastInsertRowid);
+    db.exec('COMMIT');
+    return {id,status};
+  }catch(e){db.exec('ROLLBACK');throw e;}
+}
+function setVisibility(d,u){
+  const p=one('SELECT id,uid,status FROM posts WHERE id=?',Number(d.id));
+  if(!p || p.status==='archived') fail('记录状态已变化，请刷新',409);
+  if(p.uid!==u.id) fail('只有作者可以调整可见范围',403);
+  const status=choice(d.visibility,['live','private']);
+  run('UPDATE posts SET status=? WHERE id=?',status,p.id);
+  return {status};
 }
 const json=(res,obj)=>{res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(obj));};
 function api(req,res,url){
@@ -2152,21 +2140,21 @@ function api(req,res,url){
     if(route==='/api/me') return json(res,u?{...publicUser(u),...one('SELECT tint,avatar_key AS avatarKey FROM summit_profiles WHERE uid=?',uid),registrations:all('SELECT place_key AS key,seq AS revision,profile FROM registrations WHERE uid=? ORDER BY seq DESC',uid).map(r=>({...JSON.parse(r.profile),key:r.key,revision:r.revision}))}:null);
     if(route==='/api/post'){
       const p=one(selectPosts+' WHERE p.id=?',Number(url.searchParams.get('id')));
-      if(!p||!canSee(p,u)) fail('此记录暂时无法查看，请确认账号或联系投稿人',403);
-      return json(res,postWithVotes(p));
+      if(!p||!canSee(p,u)) fail('此记录未公开或不存在',403);
+      return json(res,toPost(p));
     }
     if(route==='/api/posts'){
-      const scope=url.searchParams.get('scope')||'live';
+      const scope=choice(url.searchParams.get('scope')||'live',['live','mine']);
       if(scope!=='live'&&!u) fail('请先登录',401);
-      const where=scope==='mine'?'p.uid=?':scope==='queue'?"(p.status='peer' OR (p.status='staff' AND ?=1)) AND p.uid<>?":"p.status='live'";
-      const params=scope==='mine'?[uid]:scope==='queue'?[u.staff,uid]:[];
-      return json(res,all(selectPosts+' WHERE '+where+' ORDER BY p.id DESC',...params).map(postWithVotes));
+      const where=scope==='mine'?"p.uid=? AND p.status<>'archived'":"p.status='live'";
+      const params=scope==='mine'?[uid]:[];
+      return json(res,all(selectPosts+' WHERE '+where+' ORDER BY p.id DESC',...params).map(toPost));
     }
     if(route==='/api/track'){
-      const p=one('SELECT uid,status,evidence FROM posts WHERE id=?',Number(url.searchParams.get('id')));
-      if(!u || !p?.evidence || !(p.uid===uid || p.status==='peer' || (u.staff && p.status==='staff'))) fail('此核查文件仅对作者与当前审核人开放',403);
+      const p=one('SELECT uid,evidence FROM posts WHERE id=?',Number(url.searchParams.get('id')));
+      if(!u || !p?.evidence || p.uid!==uid) fail('此 GPX 原文件仅对作者本人开放',403);
       res.setHeader('Content-Type','application/gpx+xml');
-      res.setHeader('Content-Disposition','attachment; filename="trail-evidence.gpx"');
+      res.setHeader('Content-Disposition','attachment; filename="trail.gpx"');
       return res.end(p.evidence);
     }
     if(route==='/api/photo'){
@@ -2184,7 +2172,7 @@ function api(req,res,url){
         const trips=all("SELECT uid,id,title,region,day,track FROM posts p WHERE p.kind='经历' AND p.status='live' AND p.uid<>? AND EXISTS(SELECT 1 FROM registrations r WHERE r.uid=p.uid AND r.end_day>=?) ORDER BY p.uid,p.day DESC",uid,today);
         for(const t of trips){
           if(!byUser.has(t.uid))byUser.set(t.uid,[]);
-          byUser.get(t.uid).push({id:t.id,title:t.title,region:t.region,day:t.day,meters:JSON.parse(t.track).meters});
+          byUser.get(t.uid).push({id:t.id,title:t.title,region:t.region,day:t.day,meters:t.track?JSON.parse(t.track).meters:0});
         }
       }
       return json(res,members.map(p=>({...p,profile:JSON.parse(p.profile),trips:byUser.get(p.id)||[]})));
@@ -2217,7 +2205,7 @@ function api(req,res,url){
   if(route==='/api/plan')return json(res,saveLegacyPlan(uid,d));
   if(route==='/api/logout'){run('DELETE FROM sessions WHERE token=?',tokenOf(req));res.setHeader('Set-Cookie','sid=; Path=/; Max-Age=0; SameSite=Strict; HttpOnly'+(publicMode?'; Secure':''));}
   else if(route==='/api/post') return json(res,record(d,u));
-  else if(route==='/api/review') return json(res,review(d,u));
+  else if(route==='/api/visibility') return json(res,setVisibility(d,u));
   else if(route==='/api/profile'){
     let value=null;
     if(d.enabled){
@@ -2274,7 +2262,7 @@ function publishedRoutes(){
     let root=p.id;const seen=new Set();
     while(parents.get(root)&&!seen.has(root)){seen.add(root);root=parents.get(root);}
     const place=Array.from(hikingRoutes.values()).find(r=>r.place===p.region);
-    return {id:'post-'+root,name:p.title,place:p.region,province:place?.province||'山友发布',placeId:place?.placeId||('community-'+p.region),lat:place?.lat??null,lon:place?.lon??null,via:p.body.slice(0,120),source:'/?post='+p.id+'#field',sourceLabel:'查看已审路线'};
+    return {id:'post-'+root,name:p.title,place:p.region,province:place?.province||'山友发布',placeId:place?.placeId||('community-'+p.region),lat:place?.lat??null,lon:place?.lon??null,via:p.body.slice(0,120),source:'/?post='+p.id+'#field',sourceLabel:'查看山友路线'};
   });
 }
 

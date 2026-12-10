@@ -50,7 +50,7 @@ function drawTracks(){
     '<a class="btn small" href="#field">全部山野记录</a></div>'+
     (records.length?'<div class="cards">'+records.map(postCard).join('')+'</div>':
       '<section class="panel">'+empty('track',mine?'还没有上传轨迹':'还没有公开轨迹',
-        mine?'上传 GPX 和现场照片后，可以在这里查看审核进度。':'审核通过的轨迹会显示在这里。')+'</section>');
+        mine?'上传 GPX 轨迹后，可以在这里查看并随时切换是否公开。':'山友公开分享的轨迹会显示在这里。')+'</section>');
 }
 actions['tracks-scope']=key=>{
   const select=()=>{trackScope=key;drawTracks();};
