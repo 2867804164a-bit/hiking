@@ -20,7 +20,7 @@ static class App {
         {".html","text/html; charset=utf-8"},{".js","text/javascript; charset=utf-8"},{".css","text/css; charset=utf-8"},{".json","application/json"},
         {".webmanifest","application/manifest+json"},{".webp","image/webp"},{".jpg","image/jpeg"},{".png","image/png"},{".svg","image/svg+xml"},{".txt","text/plain; charset=utf-8"}};
     static volatile string origin="";
-    static bool quick,publicMode;
+    static bool quick,publicMode,ngrok;
     static Database database;
     static Engine js;
     public static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=64000000,RecursionLimit=128};
@@ -46,7 +46,13 @@ static class App {
             r.Out["Cache-Control"]="no-store";var qs=HttpUtility.ParseQueryString(r.Url.Query);
             if(r.Method=="GET"&&r.PathPart=="/api/health"){r.Send(200,"application/json",Encoding.UTF8.GetBytes("{\"ok\":true}"));return;}
             string body=r.Method=="POST"?r.Body():"",reply;
-            lock(Gate){reply=js.Invoke("handle",new object[]{r.Method,r.PathPart,qs["id"],qs["scope"],Json.Serialize(r.Headers),body,r.Ip,current,quick}).ToString();}
+            string client=r.Ip,forwarded;
+            if(ngrok && r.Headers.TryGetValue("x-forwarded-for",out forwarded)){
+                // The agent appends the actual client after any addresses supplied by the browser.
+                IPAddress parsed;
+                if(IPAddress.TryParse(forwarded.Split(',').Last().Trim(),out parsed))client=parsed.ToString();
+            }
+            lock(Gate){reply=js.Invoke("handle",new object[]{r.Method,r.PathPart,qs["id"],qs["scope"],Json.Serialize(r.Headers),body,client,current,quick}).ToString();}
             var result=Json.Deserialize<Dictionary<string,object>>(reply);
             var headers=(Dictionary<string,object>)result["headers"];string mime="application/json";
             foreach(var h in headers){if(h.Key.Equals("Content-Type",StringComparison.OrdinalIgnoreCase))mime=(string)h.Value;else r.Out[h.Key]=(string)h.Value;}
@@ -99,11 +105,15 @@ static class App {
             string url=(Environment.GetEnvironmentVariable("TRAILPACK_PUBLIC_ORIGIN")??Setting("固定域名.txt")).Trim();
             string token=Path.Combine(Home,"联网设置","隧道令牌.txt");
             bool named=Setting("隧道令牌.txt")!="";
+            string ngrokToken=(Environment.GetEnvironmentVariable("NGROK_AUTHTOKEN")??Setting("ngrok令牌.txt")).Trim();
+            ngrok=ngrokToken.Length>0;
+            if(ngrok && named)throw new Exception("请只配置一种公网隧道，清空未使用的令牌文件。");
+            if(ngrok && !Regex.IsMatch(ngrokToken,@"\A[A-Za-z0-9_.-]+\z"))throw new Exception("ngrok令牌.txt 只需粘贴 Authtoken 本身。");
             if(url!=""){
                 Uri u;if(!Uri.TryCreate(url,UriKind.Absolute,out u)||u.Scheme!="https"||u.UserInfo!=""||u.AbsoluteUri!=u.GetLeftPart(UriPartial.Authority)+"/")throw new Exception("固定域名请填完整的 https:// 域名，不含路径。");
                 url=u.GetLeftPart(UriPartial.Authority);
             }else if(named)throw new Exception("请同时填写固定域名与隧道令牌。");
-            publicMode=true;quick=url==""||named;
+            publicMode=true;quick=!ngrok && (url==""||named);
             Directory.CreateDirectory(data);
             using(var held=new FileStream(Path.Combine(data,"服务运行锁"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
                 bool prepare=args.Length==2&&args[0]=="prepare";
@@ -114,9 +124,19 @@ static class App {
                 int port=int.Parse(Environment.GetEnvironmentVariable("PORT")??(url==""?"0":"4786"));
                 var server=new Web(false,port,Serve);
                 Address("");
-                if(url!="")Address(url);
+                if(ngrok){
+                    Tunnel.OpenNgrok(server.Port,url,ngrokToken,delegate(string value){
+                        if(url==""){
+                            string settings=Path.Combine(Home,"联网设置");
+                            Directory.CreateDirectory(settings);
+                            File.WriteAllText(Path.Combine(settings,"固定域名.txt"),value+Environment.NewLine);
+                            url=value;
+                        }
+                        Address(value);
+                    });
+                }else if(url!="")Address(url);
                 if(quick){Console.WriteLine("正在连接公网…");Tunnel.Open(server.Port,url,named?token:null,Address);}
-                else Console.WriteLine("使用已配置的 HTTPS 反向代理，源站端口 "+server.Port);
+                else if(!ngrok)Console.WriteLine("使用已配置的 HTTPS 反向代理，源站端口 "+server.Port);
                 server.Run();return 0;
             }
         }catch(Exception e){Console.Error.WriteLine(e.Message);return 2;}

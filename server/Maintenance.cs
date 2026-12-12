@@ -24,9 +24,11 @@ static class Maintenance {
                     db.Call("exec","BEGIN","[]");
                     Schema.Verify(db);
                     Console.WriteLine("完整性与关联检查通过。");
-                    foreach(var r in new[]{new[]{"用户","users"},new[]{"行囊方案","saved_plans"},new[]{"路线登记","registrations"},new[]{"山野记录","posts"},new[]{"邀请","invites"},new[]{"游戏存档","expeditions"},new[]{"社区话题","summit_topics"},new[]{"社区回复","summit_replies"},new[]{"私聊消息","summit_messages"}}){
+                    foreach(var r in new[]{new[]{"用户","users"},new[]{"行囊方案","saved_plans"},new[]{"路线登记","registrations"},new[]{"山野记录","posts"},new[]{"邀请","invites"},new[]{"游戏存档","expeditions"},new[]{"广场帖子","summit_topics"},new[]{"广场回复","summit_replies"},new[]{"私聊消息","summit_messages"}}){
                         if(db.Call("one","SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",App.Json.Serialize(new[]{r[1]}))=="null")continue;
-                        var count=App.Json.Deserialize<Dictionary<string,long>>(db.Call("one","SELECT COUNT(*) AS n FROM "+r[1],"[]"));
+                        string table=r[1];
+                        if(table=="summit_topics" && db.Call("one","SELECT 1 FROM sqlite_master WHERE name='summit_visible_topics'","[]")!="null")table="summit_visible_topics";
+                        var count=App.Json.Deserialize<Dictionary<string,long>>(db.Call("one","SELECT COUNT(*) AS n FROM "+table,"[]"));
                         Console.WriteLine(r[0]+"  "+count["n"]);
                     }
                     db.Call("exec","COMMIT","[]");

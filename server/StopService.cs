@@ -48,7 +48,7 @@ static class StopService {
     }
     static List<Process> Connectors(Process server){
         var children=new List<Process>();
-        string sql="SELECT ProcessId FROM Win32_Process WHERE Name='cloudflared.exe' AND ParentProcessId="+server.Id;
+        string sql="SELECT ProcessId FROM Win32_Process WHERE (Name='cloudflared.exe' OR Name='ngrok.exe') AND ParentProcessId="+server.Id;
         using(var query=new ManagementObjectSearcher(sql))
         using(var rows=query.Get()){
             foreach(ManagementObject row in rows)using(row){
@@ -56,7 +56,7 @@ static class StopService {
                 try{
                     p=Process.GetProcessById(Convert.ToInt32(row["ProcessId"]));
                     var handle=p.Handle;
-                    if(!p.HasExited&&Same(p.ProcessName,"cloudflared")&&p.StartTime>=server.StartTime){children.Add(p);p=null;}
+                    if(!p.HasExited&&(Same(p.ProcessName,"cloudflared")||Same(p.ProcessName,"ngrok"))&&p.StartTime>=server.StartTime){children.Add(p);p=null;}
                 }catch(ArgumentException){}catch(InvalidOperationException){}
                 finally{if(p!=null)p.Dispose();}
             }
