@@ -1,6 +1,6 @@
 # 网页端 · Ridgefold
 
-[打开网页端](https://composite-plausibly-system.ngrok-free.dev/) · [下载网页与服务端源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-Web-1.0.0-Source.zip)
+[打开网页端](https://composite-plausibly-system.ngrok-free.dev/) · [下载网页与服务端源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.1.0/Ridgefold-Web-1.1.0-Source.zip)
 
 电脑、平板和手机都可以使用。首次访问若看到 ngrok 提示，核对网址后点 **Visit Site**。网页版需要联网，登录后在「个人中心」底部可以核对平台和服务器。更换浏览器或切换到应用后，用同一账号登录即可继续查询云端方案。
 

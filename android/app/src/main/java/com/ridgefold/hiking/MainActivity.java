@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         origin = Uri.parse(getString(R.string.service_origin));
         FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.rgb(17,41,54));
+        frame.setBackgroundColor(Color.WHITE);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             frame.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -41,13 +41,14 @@ public final class MainActivity extends Activity {
         web = new WebView(this);
         frame.addView(web);
         setContentView(frame);
+        frame.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         WebSettings config = web.getSettings();
         config.setJavaScriptEnabled(true);
         config.setDomStorageEnabled(true);
         config.setAllowFileAccess(false);
         config.setAllowContentAccess(false);
         config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        config.setUserAgentString(config.getUserAgentString() + " RidgefoldAndroid/1.0");
+        config.setUserAgentString(config.getUserAgentString() + " RidgefoldAndroid/1.1");
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {

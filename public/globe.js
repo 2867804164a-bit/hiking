@@ -21,7 +21,14 @@ function readEarthTexture(){
   const img=el('earth-texture');if(!img.complete||!img.naturalWidth)await loadLocalImage(img,img.src);
   const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
-  return {pixels:ctx.getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height};
+  const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+  for(let i=0;i<pixels.length;i+=4){
+   const land=pixels[i+1]>pixels[i+2],tone=(pixels[i]+pixels[i+1])/510;
+   const snow=Math.min(1,Math.max(0,(Math.abs(Math.floor(i/4/c.width)/c.height*2-1)-.72)*5));
+   const color=land?[68+62*tone,96+72*tone,44+26*tone]:[34+pixels[i]*.16,52+pixels[i+1]*.18,64+pixels[i+2]*.22];
+   for(let j=0;j<3;j++)pixels[i+j]=land?color[j]*(1-snow)+225*snow:color[j];
+  }
+  return {pixels,w:c.width,h:c.height};
  })();
  return earthTexturePromise;
 }
@@ -73,7 +80,7 @@ function sphereLookup(width,height,rx,ry,lat,texture){
   const v=Math.asin(ny*c+nz*s),u=Math.atan2(nx,nz*c-ny*s);
   baseX[ix]=Math.floor((u/(2*Math.PI)+.5)*texture.w);
   rows[ix]=Math.min(texture.h-1,Math.max(0,Math.floor((.5-v/Math.PI)*texture.h)))*texture.w;
-  light[ix]=Math.round(158+85*Math.max(0,-nx*.40+ny*.48+nz*.78)+10*Math.pow(1-nz,3));
+  light[ix]=Math.round(102+148*Math.max(0,-nx*.40+ny*.48+nz*.78)+10*Math.pow(1-nz,3));
   alpha[ix]=Math.min(255,Math.round(depth*rx*190));
  }
  return {baseX,rows,light,alpha};
@@ -151,7 +158,7 @@ function mountGlobe(places){
   // Keep densely packed pins selectable on small screens. A cluster opens its own destination list.
   const touchPins=state.multiplayer && matchMedia('(max-width:750px)').matches;
   const pinHalf=touchPins?20:13, edge=pinHalf+3, spacing=touchPins?46:32;
-  const capacity=Math.max(4,Math.floor((height-2*edge)/spacing+1)*2);
+  const capacity=globeState.zoom<1.2?4:Math.max(4,Math.floor((height-2*edge)/spacing+1)*2);
   // Nearby destinations keep the same group as their pins move across the sphere.
   const groupKey=[capacity,chosenPlaceId,Math.floor(globeState.lon/15),Math.floor(globeState.lat/10),front.map(l=>l.p.placeId).join(',')].join(':');
   let clusters;

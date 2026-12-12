@@ -8,7 +8,7 @@ const tabs=[['packs','我的行囊','pack'],['catalog','装备库','library'],['
 const cats=['背负','庇护','睡眠','炊事','服装','配件','补给'];
 const catIcon=['pack','tent','sleep','cook','shirt','gear','drop'];
 const modes=['基础','穿戴','消耗'];
-const colors=['#72bfa9','#aeb3e1','#e6b581'];
+const colors=['#5b7e32','#252622','#adafa6'];
 const state={page:'packs',me:null,catalog:[],posts:[],team:[],mine:[],openPost:null,invites:[],libraryCat:'全部',search:'',packFilter:'全部',fieldFilter:'全部',teamTab:'people',teamRegion:'',teamPace:'',teamDate:'',online:true};
 const actions={};
 const app=el('app'),dialog=el('dialog'),modal=el('modal');
