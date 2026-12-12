@@ -2,8 +2,13 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),asse
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'trailpack-browser-')),dest=path.join(root,'服务程序'),base='https://trails.test',wait=ms=>new Promise(r=>setTimeout(r,ms));
 fs.cpSync(path.resolve('dist/Ridgefold-Windows/服务程序'),dest,{recursive:true});
 (async()=>{const socket=http.createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r));
-const server=spawn(path.join(dest,'Trailpack.exe'),[],{env:{...process.env,TRAILPACK_PUBLIC_ORIGIN:base,PORT:String(port)},windowsHide:true,stdio:['ignore','pipe','pipe']});const exited=new Promise(r=>server.once('exit',r));let browser;
-try{await new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',j);});
+const server=spawn(path.join(dest,'Trailpack.exe'),[],{env:{...process.env,TRAILPACK_DATA:path.join(root,'用户数据'),NGROK_AUTHTOKEN:'',TRAILPACK_PUBLIC_ORIGIN:base,PORT:String(port)},windowsHide:true,stdio:['ignore','pipe','pipe']});const exited=new Promise(r=>server.once('exit',r));let browser;
+server.stderr.pipe(process.stderr,{end:false});
+server.on('error',e=>console.error('Host launch error',e));
+try{
+ console.log('Starting isolated Windows host');
+ await new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',code=>j(Error('Host exited with code '+code)));});
+ console.log('Starting browser');
 browser=await chromium.launch({headless:true,...(process.env.CI?{}:{channel:'msedge'})});const errors=[];
 async function newPage(){const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:process.argv.includes('--globe'),serviceWorkers:'block'});
 await ctx.route(base+'/**',async route=>{const req=route.request(),headers={...await req.allHeaders(),host:'trails.test'};delete headers['accept-encoding'];const data=req.postDataBuffer();

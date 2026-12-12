@@ -25,9 +25,12 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium
-          node tests/browser.cjs --globe
-          if ($LASTEXITCODE) { throw 'Globe test failed' }
-          node tests/browser.cjs
+          if ($LASTEXITCODE) { throw 'Browser installation failed' }
+          Write-Host "Checking packaged host"
+          Get-Item "$env:WINDIR/System32/winsqlite3.dll"
+          & node.exe tests/browser.cjs --globe
+          if ($LASTEXITCODE) { throw "Globe test failed with $LASTEXITCODE" }
+          & node.exe tests/browser.cjs
           if ($LASTEXITCODE) { throw 'Integration test failed' }
           $version=(Get-Content -Raw VERSION).Trim()
           git archive --format=zip --output=dist/Ridgefold-Web-$version-Source.zip HEAD web public server business.js docs/使用说明.txt

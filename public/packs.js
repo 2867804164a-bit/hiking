@@ -57,7 +57,19 @@ function drawPacks(){
  const summary=`<section class="panel summary"><div class="summary-head"><h2>基础重量</h2>${icon('scale')}</div><div class="weightbig">${kg(tot[0])}<small>kg</small></div><div class="over">BASE WEIGHT</div><div class="stack">${tot.map((n,i)=>`<i style="width:${allW?100*n/allW:0}%;background:${colors[i]}"></i>`).join('')}</div><div class="legend">${modes.map((m,i)=>`<div><i class="dot" style="background:${colors[i]}"></i>${m}<b>${kg(tot[i])} kg</b></div>`).join('')}</div></section>`;
  const rows=shown.map(i=>`<div class="row"><input type="checkbox" data-check="${esc(i.id)}" aria-label="已打包 ${esc(i.name)}" ${i.checked?'checked':''}><span class="catmark c${cats.indexOf(i.category)%4}">${icon(catIcon[cats.indexOf(i.category)])}</span><div class="grow"><strong>${esc(i.name)}</strong><small>${esc(i.brand)} · ${esc(i.category)} · ${i.mode}${i.qty>1?' · ×'+i.qty:''}</small></div><span class="mass">${weight(mass(i))}</span>${ib('编辑 '+i.name,'item-edit',i.id,'edit')}</div>`).join('');
  app.innerHTML=title('PACK PLANNER','我的行囊',controls)+packRidge(false)+`<div class="layout">${hero}${summary}</div><div class="layout content"><section class="panel pad"><div class="sectionhead"><h2>装备清单</h2>${button('添加装备','add-menu','','btn primary small','plus')}</div><div class="chips">${['全部',...modes].map(m=>button(m+(m==='全部'?' '+items.length:''),'pack-filter',m,'chip '+(state.packFilter===m?'on':''))).join('')}</div><div class="list">${rows||empty('pack','清单里还没有这类装备','从公共装备库选一件，或录入自己的实测重量。')}</div></section><aside class="side"><section class="panel pad"><div class="sectionhead"><h2>${icon('check')}打包进度</h2></div><div class="progressnum">${packed} <small>/ ${count} 件</small></div><div class="bar"><i style="width:${count?100*packed/count:0}%"></i></div><div class="between spaced"><small>出发背包重量</small><b>${kg(carried)} kg</b></div><small>基础装备与消耗品合计</small></section><section class="panel pad"><div class="sectionhead"><h2>${icon('chart')}基础重量分布</h2></div>${catWeights.map(([c,n])=>`<div class="breakrow"><div class="between"><span>${c}</span><b>${weight(n)}</b></div><div class="bar"><i style="width:${100*n/tot[0]}%"></i></div></div>`).join('')||'<small>添加基础装备后显示分类。</small>'}</section><section class="panel pad"><h2>方案管理</h2><div class="wrap management">${button('编辑','plan-edit','','btn small','edit')}${button('复制','plan-copy','','btn small','copy')}${button('备份与恢复','backup','','btn small')}</div><small class="spaced" style="display:block">修改会自动保存到当前账号</small></section></aside></div>`;
- app.querySelectorAll('[data-check]').forEach(box=>box.onchange=async()=>{try{await change(()=>p.items.find(i=>i.id===box.dataset.check).checked=box.checked);}catch(e){toast(e.message);}drawPacks();});
+ app.querySelectorAll('[data-check]').forEach(box=>box.onchange=async()=>{
+  const oldRidge=app.querySelector('.pack-ridge');
+  const from=oldRidge?.style.getPropertyValue('--packed');
+  try{await change(()=>p.items.find(i=>i.id===box.dataset.check).checked=box.checked);}catch(e){toast(e.message);}
+  if(state.page!=='packs'||!oldRidge?.isConnected)return;
+  drawPacks();
+  const ridge=app.querySelector('.pack-ridge');
+  if(!ridge||!from||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const to=ridge.style.getPropertyValue('--packed');
+  ridge.style.setProperty('--packed',from);
+  ridge.getBoundingClientRect();
+  ridge.style.setProperty('--packed',to);
+ });
 }
 actions['pack-filter']=m=>{state.packFilter=m;drawPacks();};
 actions['plan-switch']=()=>pop('切换方案',book.plans.map(p=>`<div class="row"><div class="grow"><strong>${esc(p.name)}</strong><small>${esc(p.region)} · ${p.items.length} 项</small></div>${button(p.id===book.active?'使用中':'选用','use-plan',p.id,'btn small')}</div>`).join(''));
