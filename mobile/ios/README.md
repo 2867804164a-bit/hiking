@@ -1,0 +1,18 @@
+# Ridgefold iOS 端 · 应用工程
+
+版本 1.0.0，支持 iPhone 和 iPad，部署目标 iOS 15.4 及以上。Swift、UIKit 和 WKWebView 客户端通过 HTTPS 访问共用服务器。使用系统照片和文件选择器上传，下载时可选「存储到文件」。支持从屏幕左边缘滑动返回。
+
+## 运行
+
+1. 在 Mac 上用 Xcode 16 或更新版本打开 `Ridgefold.xcodeproj`，选择 `Ridgefold` 方案和 iPhone 模拟器。
+2. 若用真机，在 Signing & Capabilities 选择自己的开发团队，按需替换 Bundle Identifier 并签名。上传 TestFlight 需使用有效的 Apple 开发者分发配置。
+3. 登录后在「个人中心」底部确认显示「iOS 端 · 应用版」。服务器在 `Ridgefold/AppDelegate.swift` 的 `home` 属性中配置，保留结尾的 `/?platform=ios`。
+4. 当前提供 Xcode 工程。Windows 上完成了源码静态检查，尚未完成 Xcode 编译、签名及真机测试。
+
+可在该目录检查模拟器构建。
+
+```sh
+xcodebuild -project Ridgefold.xcodeproj -scheme Ridgefold -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+直接使用 Safari 可打开 [iOS 端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=ios)。[查看四个版本的区别](../README.md)
