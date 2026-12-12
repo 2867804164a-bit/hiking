@@ -2492,7 +2492,7 @@ const byline = "u.name, COALESCE(s.tint,'杉绿') AS tint,s.avatar_key AS avatar
 const authors = ' JOIN users u ON u.id=p.uid LEFT JOIN summit_profiles s ON s.uid=u.id ';
 const topicSelect = 'SELECT p.id,p.uid,p.title,p.body,p.circle,p.kind,p.created,p.photo IS NOT NULL AS hasPhoto,'+byline+
   ',(SELECT COUNT(*) FROM summit_likes l WHERE l.pid=p.id) AS likes,(SELECT COUNT(*) FROM summit_replies r WHERE r.pid=p.id) AS replies,'+
-  'EXISTS(SELECT 1 FROM summit_likes l WHERE l.pid=p.id AND l.uid=?) AS liked FROM summit_topics p'+authors;
+  'EXISTS(SELECT 1 FROM summit_likes l WHERE l.pid=p.id AND l.uid=?) AS liked FROM summit_visible_topics p'+authors;
 function memberId(id){
   const n=Number(id);
   if(!Number.isSafeInteger(n)||n<1||!one('SELECT 1 FROM users WHERE id=?',n))fail('找不到这位山友',404);
@@ -2500,15 +2500,15 @@ function memberId(id){
 }
 function topicId(id){
   const n=Number(id);
-  if(!Number.isSafeInteger(n)||n<1||!one('SELECT 1 FROM summit_topics WHERE id=?',n))fail('话题不存在',404);
+  if(!Number.isSafeInteger(n)||n<1||!one('SELECT 1 FROM summit_visible_topics WHERE id=?',n))fail('话题不存在',404);
   return n;
 }
 function profileSummary(uid,id){
   return one("SELECT u.id,"+byline+",COALESCE(s.bio,'') AS bio,"+
     "(SELECT COUNT(*) FROM summit_follows WHERE followed=u.id) AS fans,(SELECT COUNT(*) FROM summit_follows WHERE follower=u.id) AS following,"+
     "EXISTS(SELECT 1 FROM summit_follows WHERE follower=? AND followed=u.id) AS followed,"+
-    "(SELECT COUNT(*) FROM summit_likes l JOIN summit_topics t ON t.id=l.pid WHERE t.uid=u.id) AS likes,"+
-    "(SELECT COUNT(*) FROM summit_topics WHERE uid=u.id) AS topics,(SELECT COUNT(*) FROM posts WHERE uid=u.id AND status='live') AS reports "+
+    "(SELECT COUNT(*) FROM summit_likes l JOIN summit_visible_topics t ON t.id=l.pid WHERE t.uid=u.id) AS likes,"+
+    "(SELECT COUNT(*) FROM summit_visible_topics WHERE uid=u.id) AS topics,(SELECT COUNT(*) FROM posts WHERE uid=u.id AND status='live') AS reports "+
     "FROM users u LEFT JOIN summit_profiles s ON s.uid=u.id WHERE u.id=?",uid,id);
 }
 function socialRead(route,uid,id,scope,res){
@@ -2520,7 +2520,7 @@ function socialRead(route,uid,id,scope,res){
     return res.end(row.avatar);
   }
   if(route==='photo'){
-    const r=one('SELECT photo FROM summit_topics WHERE id=?',Number(id));
+    const r=one('SELECT photo FROM summit_visible_topics WHERE id=?',Number(id));
     if(!r||!r.photo)fail('照片不存在',404);
     res.setHeader('Content-Type','image/jpeg');return res.end(r.photo);
   }
@@ -2544,7 +2544,7 @@ function socialRead(route,uid,id,scope,res){
     const type=choice(scope,['收到的赞','新增关注','话题回复']);
     if(type==='新增关注')return json(res,all('SELECT u.id AS uid,'+byline+' FROM summit_follows f JOIN users u ON u.id=f.follower LEFT JOIN summit_profiles s ON s.uid=u.id WHERE f.followed=? ORDER BY f.rowid DESC LIMIT 80',uid));
     const table=type==='收到的赞'?'summit_likes':'summit_replies';
-    return json(res,all('SELECT u.id AS uid,'+byline+',p.id AS pid,p.title'+(type==='话题回复'?',a.body':'')+' FROM '+table+' a JOIN summit_topics p ON p.id=a.pid JOIN users u ON u.id=a.uid LEFT JOIN summit_profiles s ON s.uid=u.id WHERE p.uid=? AND a.uid<>? ORDER BY a.rowid DESC LIMIT 80',uid,uid));
+    return json(res,all('SELECT u.id AS uid,'+byline+',p.id AS pid,p.title'+(type==='话题回复'?',a.body':'')+' FROM '+table+' a JOIN summit_visible_topics p ON p.id=a.pid JOIN users u ON u.id=a.uid LEFT JOIN summit_profiles s ON s.uid=u.id WHERE p.uid=? AND a.uid<>? ORDER BY a.rowid DESC LIMIT 80',uid,uid));
   }
   if(route==='inbox'){
     return json(res,all("WITH pairs AS (SELECT recipient AS peer,id FROM summit_messages WHERE sender=? UNION ALL SELECT sender,id FROM summit_messages WHERE recipient=?), last AS (SELECT peer,MAX(id) AS id FROM pairs GROUP BY peer) SELECT last.peer AS id,"+byline+",m.body,m.created,(SELECT COUNT(*) FROM summit_messages x WHERE x.sender=last.peer AND x.recipient=? AND x.seen=0) AS unread FROM last JOIN summit_messages m ON m.id=last.id JOIN users u ON u.id=last.peer LEFT JOIN summit_profiles s ON s.uid=u.id ORDER BY m.id DESC",uid,uid,uid));
@@ -2576,6 +2576,22 @@ function socialWrite(route,uid,d,res){
   }else if(route==='topic'){
     const r=run('INSERT INTO summit_topics(uid,circle,kind,title,body,photo) VALUES(?,?,?,?,?,?)',uid,choice(d.circle,circles),choice(d.kind,topicKinds),string(d.title,1,80,'标题'),string(d.body,1,1600,'正文'),d.photo?readPhoto(d.photo):null);
     return json(res,{id:r.lastInsertRowid});
+  }else if(route==='delete-topic'){
+    const n=Number(d.id);
+    if(!Number.isSafeInteger(n)||n<1)fail('话题不存在',404);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const topic=one('SELECT uid,deleted FROM summit_topics WHERE id=?',n);
+      if(!topic)fail('话题不存在',404);
+      if(topic.uid!==uid)fail('只能删除自己的帖子',403);
+      if(!topic.deleted){
+        run('DELETE FROM summit_replies WHERE pid=?',n);
+        run('DELETE FROM summit_likes WHERE pid=?',n);
+        // Keep the ID reserved so an old link or delayed reply cannot target a future post.
+        run("UPDATE summit_topics SET deleted=1,title='',body='',photo=NULL WHERE id=? AND uid=?",n,uid);
+      }
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
   }else if(route==='reply'){
     run('INSERT INTO summit_replies(pid,uid,body) VALUES(?,?,?)',topicId(d.id),uid,string(d.body,1,600,'回复'));
   }else if(route==='like'){

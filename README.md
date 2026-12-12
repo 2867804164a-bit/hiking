@@ -11,13 +11,14 @@ hiking/
 │   ├── index.html       # 主入口页面
 │   ├── style.css        # 全局样式表
 │   ├── ui.js            # 公共图标、状态与基础工具函数
-│   ├── app.js           # 多人版入口与分享功能
+│   ├── app.js           # 多人版入口与导航
 │   ├── packs.js         # 【我的行囊】方案管理、克重计算与本地备份
 │   ├── catalog.json     # 【装备库】86 品牌 2,314 件装备数据
 │   ├── community.js     # 【山野记录】经历/路线/交通/装备发布与可见范围管理
-│   ├── globe.js         # 【找队友】3D 地球渲染
-│   ├── atlas.js         # 【找队友】目的地路线面板与组队匹配
-│   ├── routes.json      # 【找队友】200 条内置徒步路线
+│   ├── globe.js         # 【PARTNERS】3D 地球渲染
+│   ├── atlas.js         # 【PARTNERS】目的地路线面板与组队匹配
+│   ├── routes.json      # 【PARTNERS】400 条内置徒步路线
+│   ├── earth-detail.json # 放大地球时使用的 Natural Earth 陆地与水系
 │   └── center.js        # 【个人中心】账号登录、云端方案同步、我的记录与邀请
 ├── docs/
 │   └── 使用说明.txt     # 原版运行与部署说明

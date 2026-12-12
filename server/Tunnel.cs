@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
@@ -28,10 +30,68 @@ static class Tunnel {
         if(temp!=null){try{File.Delete(Path.Combine(temp,"cloudflared.exe"));Directory.Delete(temp);}catch{}}
     }
     static string Quote(string p){return "\""+p+"\"";}
-    public static void Open(int port,string fixedOrigin,string tokenFile,Action<string> announce){
-        string binary=Environment.GetEnvironmentVariable("CLOUDFLARED_PATH");
+    static void OnExit(){
         AppDomain.CurrentDomain.ProcessExit+=delegate{Stop();};
         Console.CancelKeyPress+=delegate(object o,ConsoleCancelEventArgs e){e.Cancel=true;Stop();Environment.Exit(0);};
+    }
+    public static void OpenNgrok(int port,string fixedOrigin,string token,Action<string> announce){
+        string binary=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ridgefold","tools","ngrok.exe");
+        if(!File.Exists(binary)){
+            binary=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ngrok.exe");
+            if(!File.Exists(binary))throw new Exception("请先将官方 ngrok.exe 放在服务程序目录，或安装到 %LOCALAPPDATA%\\\\Ridgefold\\\\tools。");
+        }
+        OnExit();
+        var monitor=new Thread(delegate(){
+            var json=new JavaScriptSerializer();
+            int wait=2;
+            while(stopping==0){
+                try{
+                    string args="http http://127.0.0.1:"+port+" --log stdout --log-format json --inspect=false";
+                    if(fixedOrigin!="")args+=" --url "+Quote(fixedOrigin);
+                    var info=new ProcessStartInfo(binary,args){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
+                    // The free ngrok agent connects directly to its gateway.
+                    foreach(string variable in new[]{"HTTP_PROXY","HTTPS_PROXY","ALL_PROXY"})info.EnvironmentVariables.Remove(variable);
+                    info.EnvironmentVariables["NGROK_AUTHTOKEN"]=token;
+                    using(var process=new Process{StartInfo=info}){
+                        process.ErrorDataReceived+=delegate(object sender,DataReceivedEventArgs e){
+                            if(e.Data==null)return;
+                            var error=Regex.Match(e.Data,@"ERR_NGROK_\d+");
+                            if(error.Success)Console.Error.WriteLine("ngrok 连接错误 "+error.Value);
+                        };
+                        process.Start();child=process;Guard(process);process.BeginErrorReadLine();
+                        string line;
+                        while((line=process.StandardOutput.ReadLine())!=null && stopping==0){
+                            Dictionary<string,object> record;
+                            try{record=json.Deserialize<Dictionary<string,object>>(line);}catch{continue;}
+                            object message,endpoint;
+                            if(record==null || !record.TryGetValue("msg",out message))continue;
+                            if((string)message=="started tunnel" && record.TryGetValue("url",out endpoint)){
+                                Uri uri;string candidate=endpoint as string;
+                                if(!Uri.TryCreate(candidate,UriKind.Absolute,out uri)||uri.Scheme!="https"||uri.HostNameType!=UriHostNameType.Dns||uri.UserInfo!=""||candidate.TrimEnd('/')!=uri.GetLeftPart(UriPartial.Authority))continue;
+                                string address=uri.GetLeftPart(UriPartial.Authority);
+                                if(fixedOrigin!="" && !String.Equals(fixedOrigin,address,StringComparison.OrdinalIgnoreCase))throw new Exception("隧道返回的网址与绑定的网址不一致。");
+                                announce(address);fixedOrigin=address;wait=2;
+                                Console.WriteLine("固定公网连接已建立。");
+                            }else{
+                                var error=Regex.Match(line,@"ERR_NGROK_\d+");
+                                if(error.Success)Console.Error.WriteLine("ngrok 连接错误 "+error.Value);
+                            }
+                        }
+                        process.WaitForExit();
+                    }
+                }catch(Exception ex){Console.Error.WriteLine(ex.Message);}
+                if(job!=IntPtr.Zero){CloseHandle(job);job=IntPtr.Zero;}
+                child=null;
+                if(stopping!=0)break;
+                Console.WriteLine("固定公网连接中断，"+wait+" 秒后重连。");
+                Thread.Sleep(wait*1000);wait=Math.Min(30,wait*2);
+            }
+        });
+        monitor.IsBackground=true;monitor.Start();
+    }
+    public static void Open(int port,string fixedOrigin,string tokenFile,Action<string> announce){
+        string binary=Environment.GetEnvironmentVariable("CLOUDFLARED_PATH");
+        OnExit();
         if(string.IsNullOrEmpty(binary)){
             string root=AppDomain.CurrentDomain.BaseDirectory;
             temp=Path.Combine(Path.GetTempPath(),"trailpack-tunnel-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);

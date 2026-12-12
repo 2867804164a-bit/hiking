@@ -38,3 +38,16 @@ body[data-page=home]{background:#f4f4ed}
   .home-routes{margin-top:12px}.home-routes-head h2{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.home-shortcut{transition:none}}
+.multiplayer .globe-stage{touch-action:none;overflow:hidden}
+.earth-card .earth-head{padding-bottom:10px}
+.earth-card #globe-surface[hidden]{display:none}
+.globe-empty::after{content:"附近暂无地点，试试缩小或复位";position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:7px 12px;background:#fffE;box-shadow:0 1px 8px #23364d18;border-radius:16px;font-size:12px;white-space:nowrap;pointer-events:none}
+.source-foot{gap:8px}
+.source-foot .credit-btn{flex-shrink:0}
+.source-foot a{color:#574775}
+.globe-cropped #globe-surface{border-radius:0;background:transparent;box-shadow:none}
+.earth-zoom{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px 10px}
+.earth-zoom .earth-tool{min-width:44px;min-height:44px;justify-content:center;font-size:16px}
+.earth-zoom .earth-tool:disabled{opacity:.42;cursor:default}
+.earth-zoom output{min-width:6ch;text-align:center;font-variant-numeric:tabular-nums}
+.earth-foot .earth-tool{flex-shrink:0}

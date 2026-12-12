@@ -3,7 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 
 static class Schema {
-    const int Version = 3;
+    const int Version = 4;
     public static void Verify(Database db) {
         if (db.Call("all","PRAGMA integrity_check","[]") != "[{\"integrity_check\":\"ok\"}]" ||
             db.Call("one","PRAGMA foreign_key_check","[]") != "null")
@@ -61,6 +61,12 @@ PRAGMA user_version=2","[]");
                 db.Call("exec",@"ALTER TABLE summit_profiles ADD COLUMN avatar BLOB;
 ALTER TABLE summit_profiles ADD COLUMN avatar_key TEXT;
 PRAGMA user_version=3","[]");
+                Verify(db);
+            }
+            if(version<4){
+                db.Call("exec",@"ALTER TABLE summit_topics ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1));
+CREATE VIEW summit_visible_topics AS SELECT * FROM summit_topics WHERE deleted=0;
+PRAGMA user_version=4","[]");
                 Verify(db);
             }
             db.Call("exec","COMMIT","[]");

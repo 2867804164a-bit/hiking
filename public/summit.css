@@ -3,12 +3,12 @@
 .multiplayer #nav .nav{display:flex;flex-flow:row nowrap;gap:0;align-items:center;justify-content:center;min-width:0;color:#475b56;padding:0 9px;border-radius:18px;transition:flex .32s cubic-bezier(.2,.8,.2,1),color .2s,background .2s}
 .multiplayer #nav .nav span{display:block;overflow:hidden;max-width:0;opacity:0;white-space:nowrap;transition:max-width .32s,opacity .24s,margin .32s}
 .multiplayer #nav .nav.active{background:#244d42;color:white}
-.multiplayer #nav .nav.active span{max-width:4em;opacity:1;margin-left:6px}
+.multiplayer #nav .nav.active span{max-width:7em;opacity:1;margin-left:6px}
 .multiplayer #nav .nav:after{display:none}
 @media(max-width:750px){
   .multiplayer .top #nav{position:fixed;left:max(7px,env(safe-area-inset-left));right:max(7px,env(safe-area-inset-right));bottom:max(7px,env(safe-area-inset-bottom));width:auto;border:1px solid #cbd8cf;background:#fffffff5;border-radius:22px;box-shadow:0 5px 22px #203d3826;padding:4px;gap:0}
   .multiplayer #nav .nav{flex:1 1 0;min-height:46px;padding:0;line-height:1;font-size:13px}
-  .multiplayer #nav .nav.active{flex:1.9 1 0}
+  .multiplayer #nav .nav.active{flex:1 0 auto;padding-inline:9px}
   .multiplayer #nav .nav .ico{height:20px;width:20px}
   .multiplayer main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 }
@@ -49,6 +49,8 @@ button.summit-avatar{border:1px solid #fff8;box-shadow:0 0 0 1px #243e351a;borde
 .summit-excerpt{border:0;background:none;width:100%;display:block;text-align:left;padding:15px 0 12px;color:#233731;overflow-wrap:anywhere}
 .summit-excerpt strong{font-size:20px;display:block}.summit-excerpt span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#4c6058;margin-top:6px;white-space:pre-line}
 .summit-excerpt img,.summit-photo{width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin:12px 0 0}.summit-photo{object-fit:contain}
+.summit-card footer .topic-delete,button.topic-delete{color:#863e34;min-height:40px}
+.summit-card footer div{flex-wrap:wrap;justify-content:flex-end}
 .summit-card footer{justify-content:space-between;border-top:1px solid #e5ece5;color:#476455;font-size:13px;gap:6px}.summit-card footer div{gap:7px}.liked{color:#99461c!important}
 .summit-body,.summit-reply p,.chat-line p,.summit-profile-info p{white-space:pre-wrap;overflow-wrap:anywhere}
 .summit-reply{display:flex;gap:9px;padding:12px 0;border-bottom:1px solid #e6eae6}.summit-reply p{margin:3px 0}

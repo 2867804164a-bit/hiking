@@ -18,7 +18,7 @@ function drawCenter() {
         'btn primary',
         'user',
       ),
-      state.me ? esc(state.me.name) : '我的山序',
+      state.me ? esc(state.me.name) : '我的 Ridgefold',
     ) +
     '<section class="panel pad server-card"><div><small>当前连接的服务器</small><strong>' +
     esc(location.host) +
