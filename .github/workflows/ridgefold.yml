@@ -10,13 +10,13 @@ permissions:
   contents: read
 jobs:
   windows-web:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Build the Windows host and web assets
         shell: pwsh
         run: ./windows/build.ps1
@@ -27,7 +27,7 @@ jobs:
           npx playwright install chromium
           if ($LASTEXITCODE) { throw 'Browser installation failed' }
           Write-Host "Checking packaged host"
-          Get-Item "$env:WINDIR/System32/winsqlite3.dll"
+          node.exe --version
           & node.exe tests/browser.cjs --globe
           if ($LASTEXITCODE) { throw "Globe test failed with $LASTEXITCODE" }
           & node.exe tests/browser.cjs

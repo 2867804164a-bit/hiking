@@ -1,7 +1,13 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict'),http=require('node:http'),{spawn}=require('node:child_process'),{chromium}=require(process.env.PW_LIB||'playwright');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'trailpack-browser-')),dest=path.join(root,'服务程序'),base='https://trails.test',wait=ms=>new Promise(r=>setTimeout(r,ms));
-fs.cpSync(path.resolve('dist/Ridgefold-Windows/服务程序'),dest,{recursive:true});
+console.log('Preparing clean test data');
+const packaged=path.resolve('dist/Ridgefold-Windows/服务程序');
+fs.mkdirSync(dest);
+for(const file of fs.readdirSync(packaged,{withFileTypes:true})){
+ if(file.isFile())fs.copyFileSync(path.join(packaged,file.name),path.join(dest,file.name));
+}
 (async()=>{const socket=http.createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r));
+console.log('Launching host');
 const server=spawn(path.join(dest,'Trailpack.exe'),[],{env:{...process.env,TRAILPACK_DATA:path.join(root,'用户数据'),NGROK_AUTHTOKEN:'',TRAILPACK_PUBLIC_ORIGIN:base,PORT:String(port)},windowsHide:true,stdio:['ignore','pipe','pipe']});const exited=new Promise(r=>server.once('exit',r));let browser;
 server.stderr.pipe(process.stderr,{end:false});
 server.on('error',e=>console.error('Host launch error',e));

@@ -29,7 +29,8 @@ module.exports=async function testAtlas({newPage,account,base,errors}){
  await shot('pinch');
  await p.locator('#globe-out').click();await p.locator('#globe-reset').click();
  assert.equal(await zoom(),1);
- await p.locator('.globe-pin[data-act="globe-group"]:visible').first().tap();
+ await p.waitForFunction(()=>document.getElementById('globe-level').textContent==='1×');
+ await p.locator('.globe-pin[data-act="globe-group"]:not([hidden]):visible').first().tap();
  await p.locator('dialog [data-act="globe-zoom-group"]').click();
  assert.equal(await zoom(),2.5);
  console.log('PASS pinch, drag, wheel, cluster, reset');
