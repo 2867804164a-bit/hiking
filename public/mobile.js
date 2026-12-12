@@ -49,7 +49,7 @@ const mobileClient=(()=>{
 })();
 
 // Older embedded browsers expose <dialog> as an ordinary element.
-if(typeof dialog.showModal!=='function'){
+for(const dialog of document.querySelectorAll('dialog'))if(typeof dialog.showModal!=='function'){
  const shade=document.createElement('div');
  shade.className='dialog-shade';shade.hidden=true;dialog.before(shade);
  dialog.classList.add('dialog-fallback');
@@ -60,7 +60,7 @@ if(typeof dialog.showModal!=='function'){
   previous=document.activeElement;
   shade.hidden=false;dialog.setAttribute('open','');
   document.body.classList.add('sheet-open');
-  modal.querySelector('button')?.focus();
+  dialog.querySelector('button')?.focus();
  };
  dialog.close=()=>{
   if(!dialog.open)return;

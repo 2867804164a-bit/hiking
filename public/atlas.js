@@ -14,7 +14,7 @@ function loadRoutes(routes,applyLink=true){
 function routeOptions(selected,any){
  return `<option value="">${esc(any)}</option>`+routePlaces.map(p=>`<optgroup label="${esc(p.place)}">${state.routes.filter(r=>r.placeId===p.placeId).map(r=>`<option value="${esc(r.id)}"${selected===r.id?' selected':''}>${esc(r.place+' · '+r.name)}</option>`).join('')}</optgroup>`).join('');
 }
-function teamHeader(){return title('路线同行','PARTNERS',button('组队意向','profile','','btn primary','edit'));}
+function teamHeader(){return title('PARTNERS','匹配',button('组队意向','profile','','btn primary','edit'));}
 function atlasLayout(){
  return `<section class="earth-layout"><div class="earth-card"><div class="earth-head"><div><span class="atlas-kicker">TRAIL ATLAS</span><h2>徒步地球</h2><small class="earth-count">${state.routes.length} 条路线 · ${routePlaces.length} 个目的地</small></div>${button('地点索引','place-index','','earth-tool','search')}</div><div id="globe-stage" class="globe-stage"><canvas id="globe-surface" aria-label="自转的世界地球"></canvas><canvas id="globe-lines" aria-hidden="true"></canvas><div id="globe-pins"></div></div><div class="earth-zoom" role="group" aria-label="地球缩放"><button type="button" id="globe-out" class="earth-tool" aria-label="缩小地球">−</button><output id="globe-level" aria-label="缩放倍数">1×</output><button type="button" id="globe-in" class="earth-tool" aria-label="放大地球">＋</button><button type="button" id="globe-reset" class="earth-tool">复位</button></div><div class="earth-foot"><span>拖动旋转 · 双指或滚轮缩放 · 点地点查看路线</span><button class="earth-tool" data-act="earth-spin" aria-pressed="${!globeState.paused}">${globeState.paused?'开始自转':'暂停自转'}</button></div></div><div id="destination-panel" class="destination-panel" tabindex="-1"></div></section>`;
 }

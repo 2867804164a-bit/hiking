@@ -1,6 +1,6 @@
 'use strict';
 function drawMessages(){
-  app.innerHTML=title('山友通信','聊天',state.me?button('组队邀请','inbox','','btn small','people'):'')+
+  app.innerHTML=title('CHATS','消息',state.me?button('组队邀请','inbox','','btn small','people'):'')+
     (state.me?'<div class="activity-menu">'+[['收到的赞','check'],['新增关注','people'],['话题回复','message']].map(([name,ic])=>button(name,'summit-activity',name,'activity-tile',ic)).join('')+'</div>':'')+
     '<section class="summit-inbox"><h2>私聊会话</h2><div id="summit-threads">'+(state.me?noticeLoading():empty('message','登录后查看聊天','用Ridgefold 账号与其他山友联系。',button('登录或注册','account','','btn primary')))+'</div></section>';
   if(state.me)loadInbox();
@@ -11,6 +11,9 @@ async function loadInbox(){
   try{
     const threads=await api('social/inbox');
     if(seq!==inboxLoad||!target.isConnected||state.me?.id!==owner)return;
+    let recent=el('recent-chats');
+    if(!recent){recent=document.createElement('div');recent.id='recent-chats';app.querySelector('.activity-menu')?.before(recent);}
+    recent.innerHTML=threads.slice(0,10).map(p=>'<div>'+summitAvatar(p.id,p.name,p.tint,p.avatarKey)+button(p.name,'summit-chat',p.id,'bare')+'</div>').join('');
     target.innerHTML=threads.length?threads.map(p=>'<div class="summit-thread-row">'+summitAvatar(p.id,p.name,p.tint,p.avatarKey)+'<button class="summit-thread-link" data-act="summit-chat" data-key="'+p.id+'"><span><b>'+esc(p.name)+'</b><small>'+esc(p.body)+'</small></span><span><time>'+esc(stamp(p.created))+'</time>'+(p.unread?'<i aria-label="'+p.unread+'条未读">'+p.unread+'</i>':'')+'</span></button></div>').join(''):empty('message','还没有私聊','在广场或 PARTNERS 页点山友头像，再选「与其聊天」。',button('去广场','summit-explore','','btn primary'));
   }catch(e){loadFailure(target,e,button('重试','summit-inbox'));}
 }

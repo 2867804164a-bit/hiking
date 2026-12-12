@@ -4,6 +4,7 @@ Trailpack.exe.config
 *.dll
 connector.tar.xz
 *.cmd
+!windows/*.cmd
 assets.zip
 licenses/
 
@@ -38,3 +39,5 @@ xcuserdata/
 DerivedData/
 android/**/build/
 ios/**/build/
+
+dist/

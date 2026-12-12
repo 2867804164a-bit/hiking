@@ -3,20 +3,6 @@ const summitCircles=['全部','山野闲谈','高山徒步','轻量装备','路�
 const summitTints=['杉绿','岩橙','湖蓝','暮紫'];
 const feedView={circle:'全部',kind:'全部',sort:'最新',page:0};
 let accountSection='行囊';
-function renderSummitNav(page){
-  const nav=el('nav');
-  if(!nav.childElementCount){
-    nav.setAttribute('aria-label','主导航');
-    const primary=['home','team','club','messages','center'];
-    const short={home:'首页',team:'PARTNERS',club:'广场',messages:'聊天',center:'我的'};
-    nav.innerHTML=primary.map(id=>tabs.find(t=>t[0]===id)).map(([key,label,ic])=>'<a class="nav" href="#'+key+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'<span>'+short[key]+'</span></a>').join('');
-  }
-  for(const link of nav.children){
-    const active=link.hash==='#'+(['catalog','packs','field','tracks'].includes(page)?'home':page);
-    link.classList.toggle('active',active);
-    if(active)link.setAttribute('aria-current',link.hash==='#'+page?'page':'location');else link.removeAttribute('aria-current');
-  }
-}
 function avatarFace(id,name,key){
   const initial=esc(Array.from(name||'山')[0]);
   return initial+(key?'<img class="portrait-image" alt="" decoding="async" src="/api/social/avatar?id='+Number(id)+'&amp;scope='+encodeURIComponent(key)+'">':'');
@@ -66,20 +52,20 @@ async function loadClub(){
   }catch(e){loadFailure(target,e,button('重试','summit-reload'));}
 }
 for(const [key,property] of [['summit-circle','circle'],['summit-sort','sort'],['summit-kind','kind']]){
-  actions[key]=value=>{feedView[property]=value;feedView.page=0;drawClub();};
+  actions[key]=value=>{feedView[property]=value;feedView.page=0;updateFeed();};
 }
-actions['summit-page']=value=>{feedView.page=Number(value);drawClub();window.scrollTo(0,0);};
+actions['summit-page']=value=>{feedView.page=Number(value);updateFeed();el('club-feed')?.scrollIntoView();};
 actions['summit-reload']=loadClub;
 actions['summit-compose']=()=>signed(()=>pop('发广场话题',form(
   '<div class="pair">'+field('频道',sel('circle',feedView.circle==='全部'?'山野闲谈':feedView.circle,summitCircles.slice(1)))+field('类型',sel('kind',feedView.kind==='提问'?'提问':'讨论',['讨论','提问']))+'</div>'+
   field('标题',inp('title','',80))+field('正文',area('body','',1600,1))+field('随帖照片（可选）','<input type="file" name="photo" accept="image/*">'),'发布话题'),async d=>{
     const r=await api('social/topic',{...d,photo:await compressedPhoto(d.photo)});
-    feedView.circle=d.circle;feedView.kind='全部';feedView.sort='最新';feedView.page=0;drawClub();await openTopic(r.id);
+    feedView.circle=d.circle;feedView.kind='全部';feedView.sort='最新';feedView.page=0;updateFeed();await openTopic(r.id);
   }));
 actions['summit-like']=key=>signed(async()=>{
   const [id,on]=JSON.parse(key);await api('social/like',{id,on});
   if(dialog.open&&el('topic-replies'))await openTopic(id);
-  if(state.page==='club')await loadClub();if(state.page==='center')drawAccountCenter();
+  if(el('club-feed'))await loadClub();if(state.page==='center')drawAccountCenter();
 });
 const noticeLoading=()=>statusBlock('正在读取…');
 function replyLine(r){
@@ -96,7 +82,7 @@ async function openTopic(id){
       button('赞 '+t.likes,'summit-like',JSON.stringify([t.id,!t.liked]),t.liked?'btn small liked':'btn small')+deleteTopicButton(t)+
       '<h3 id="reply-count">回复 · '+t.replies+'</h3><div id="topic-replies" data-topic="'+t.id+'" data-last="'+(detail.rows[detail.rows.length-1]?.id||0)+'">'+(detail.more?button('更早的回复','summit-earlier-replies',JSON.stringify([t.id,detail.rows[0].id])):'')+(detail.rows.map(replyLine).join('')||statusBlock('还没有回复'))+'</div>'+
       (state.me?form(field('写回复',area('body','',600,1)),'发送回复'):button('登录后回复','summit-login-reply',id,'btn primary')),async d=>{
-        await api('social/reply',{id:t.id,body:d.body});await openTopic(t.id);if(state.page==='club')loadClub();
+        await api('social/reply',{id:t.id,body:d.body});await openTopic(t.id);if(el('club-feed'))loadClub();
       });
   }catch(e){loadFailure(pending,e,button('重试','summit-topic',id));}
 }
@@ -107,7 +93,7 @@ actions['summit-delete']=async(id,trigger)=>{
   try{
     await api('social/delete-topic',{id:Number(id)});
     if(dialog.open && el('topic-replies')?.dataset.topic===String(id))close();
-    if(state.page==='club')await loadClub();
+    if(el('club-feed'))await loadClub();
     if(state.page==='center')drawAccountCenter();
     toast('帖子已删除');
   }finally{trigger.disabled=false;}
@@ -130,7 +116,7 @@ setInterval(async()=>{
    }catch(e){
     if(e.status===404 && list.isConnected && dialog.open){
       pop('帖子已删除',statusBlock('这条帖子已由作者删除。'));
-      if(state.page==='club')loadClub();
+      if(el('club-feed'))loadClub();
     }
   }finally{checkingReplies=false;}
 },6000);
@@ -210,7 +196,7 @@ function drawAccountCenter(){
   header.innerHTML=noticeLoading();
   api('social/member?id='+id).then(d=>{
     if(!header.isConnected||state.me?.id!==id)return;
-    header.innerHTML=profileHero(d.user,true)+'<div class="summit-profile-tabs">'+['行囊','广场','记录','履历'].map(x=>socialButton(x,'summit-account-tab',x,x===accountSection)).join('')+'</div>';
+    header.innerHTML=profileHero(d.user,true)+passportStats()+packRidge(true)+'<div class="summit-profile-tabs">'+['行囊','广场','记录','履历'].map(x=>socialButton(x,'summit-account-tab',x,x===accountSection)).join('')+'</div>';
     if(accountSection==='广场')section.innerHTML=memberTopics(d.topics);
     if(accountSection==='记录')section.innerHTML=state.mine.length?state.mine.map(postCard).join(''):statusBlock('还没有发布过山野记录');
     if(accountSection==='履历')section.innerHTML=reportRows(d.trips)+button('查看组队登记','summit-registrations','','btn small');

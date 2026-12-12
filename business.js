@@ -1875,7 +1875,7 @@ function readTrack(xml) {
   if (typeof xml !== 'string' || Buffer.byteLength(xml)>3*1024*1024 || /<!DOCTYPE/i.test(xml)) throw Error('请上传 3 MB 以内的有效 GPX 文件');
   const parser = sax.parser(true, {xmlns:true});
   const stack=[], segments=[];
-  let seg=null, pointTime='', count=0, distance=0;
+  let seg=null, pointEle='', pointTime='', count=0, distance=0;
   parser.onopentag = tag => {
     const name=tag.local;
     if (!stack.length && name!=='gpx') throw Error('文件根节点须为 GPX');
@@ -1889,13 +1889,18 @@ function readTrack(xml) {
       if(seg.length) distance+=meters(seg.at(-1),point);
       seg.push(point);
     }
+    if(name==='ele' && parent==='trkpt') pointEle='';
     if(name==='time' && parent==='trkpt') pointTime='';
     stack.push(name);
   };
-  parser.ontext=value=>{if(stack.at(-1)==='time' && stack.at(-2)==='trkpt') pointTime+=value;};
+  parser.ontext=value=>{if(stack.at(-1)==='ele' && stack.at(-2)==='trkpt')pointEle+=value;if(stack.at(-1)==='time' && stack.at(-2)==='trkpt') pointTime+=value;};
   parser.onclosetag=()=>{
     const closed=stack.pop();
     if(closed==='trkseg') seg=null;
+    if(closed==='ele' && stack.at(-1)==='trkpt' && seg?.length && pointEle.trim()){
+      const elevation=Number(pointEle);
+      if(Number.isFinite(elevation)&&elevation>=-500&&elevation<=9000)seg.at(-1)[3]=elevation;
+    }
     if(closed==='time' && stack.at(-1)==='trkpt' && seg?.length && /^\d{4}-\d{2}-\d{2}T/.test(pointTime.trim()) && Number.isFinite(Date.parse(pointTime.trim()))) seg.at(-1)[2]=new Date(pointTime.trim()).toISOString();
   };
   try {parser.write(xml).close();} catch {throw Error('GPX 解析失败，请检查轨迹段和坐标');}
@@ -1908,8 +1913,23 @@ function readTrack(xml) {
   const left=Math.min(...xs), top=Math.min(...ys), w=Math.max(...xs)-left, h=Math.max(...ys)-top;
   const scale=Math.min(270/(w||1e-12),104/(h||1e-12));
   const lines=xy.map(s=>s.map(([x,y])=>[Math.round((x-left-w/2)*scale+150),Math.round((y-top-h/2)*scale+60)]));
-  const gpx='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Trailpack" xmlns="http://www.topografix.com/GPX/1/1"><trk>'+segments.filter(s=>s.length).map(s=>'<trkseg>'+s.map(([lat,lon,time])=>'<trkpt lat="'+lat+'" lon="'+lon+'">'+(time?'<time>'+time+'</time>':'')+'</trkpt>').join('')+'</trkseg>').join('')+'</trk></gpx>';
-  return {summary:{meters:Math.round(distance),count,lines},gpx};
+  const gpx='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Trailpack" xmlns="http://www.topografix.com/GPX/1/1"><trk>'+segments.filter(s=>s.length).map(s=>'<trkseg>'+s.map(([lat,lon,time,ele])=>'<trkpt lat="'+lat+'" lon="'+lon+'">'+(ele==null?'':'<ele>'+ele+'</ele>')+(time?'<time>'+time+'</time>':'')+'</trkpt>').join('')+'</trkseg>').join('')+'</trk></gpx>';
+  // Accumulate across adjacent measured points only, never across GPX segment breaks.
+  const profile=[];
+  let travelled=0,climb=0,pairs=0,seen=0;
+  for(const segment of segments){
+    let last=null;
+    for(const point of segment){
+      if(last)travelled+=meters(last,point);
+      if(last && last[3]!=null && point[3]!=null){climb+=Math.max(0,point[3]-last[3]);pairs++;}
+      if(point[3]!=null && (!last||point===segment.at(-1)||seen%Math.ceil(count/200)===0) && profile.length<380)
+        profile.push([Math.round(travelled),Math.round(point[3])]);
+      last=point;seen++;
+    }
+  }
+  const summary={meters:Math.round(distance),count,lines};
+  if(pairs && profile.length>1){summary.ascent=Math.round(climb);summary.profile=profile;}
+  return {summary,gpx};
 }
 
 

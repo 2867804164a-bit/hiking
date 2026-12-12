@@ -22,7 +22,7 @@ final class RidgefoldViewController: UIViewController, WKNavigationDelegate, WKU
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 17/255, green: 41/255, blue: 54/255, alpha: 1)
+        view.backgroundColor = .white
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
@@ -38,12 +38,12 @@ final class RidgefoldViewController: UIViewController, WKNavigationDelegate, WKU
         ])
         web.evaluateJavaScript("navigator.userAgent") { [weak self] result, _ in
             guard let self = self else { return }
-            self.web.customUserAgent = (result as? String ?? "Mobile") + " RidgefoldIOS/1.0"
+            self.web.customUserAgent = (result as? String ?? "Mobile") + " RidgefoldIOS/1.1"
             self.openHome()
         }
     }
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
     private func openHome() {
         var request = URLRequest(url: home)

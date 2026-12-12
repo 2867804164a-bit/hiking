@@ -44,7 +44,7 @@ function postDetail(p){
  const u=state.me, own=p.uid===u?.id, editable=own&&p.status!=='archived';
  let html=`<div class="wrap">${tag(p.kind)}${tag(labelStatus[p.status]||'')}${p.previous?tag('已编辑'):''}</div><p class="muted">${esc(p.author)} · ${esc(p.region)} · ${esc(p.day)}</p><p class="entrybody">${esc(p.body)}</p>`;
  if(p.gear)html+=`<p>${tag(p.gear.category)} <b>${weight(p.gear.grams)}</b> · ${esc(p.gear.spec)}</p>`;
- if(p.track)html+=chart(p.track);
+ if(p.track)html+=chart(p.track)+elevationChart(p.track);
  if(p.hasEvidence && own)html+='<p><a href="/api/track?id='+p.id+'" download>下载我的原始 GPX 文件</a></p>';
  if(p.hasPhoto)html+=`<img class="evidencephoto" src="/api/photo?id=${p.id}" alt="山友上传的现场或装备照片">`;
  if(editable)html+=`<div class="wrap spaced">${button(p.status==='live'?'设为仅自己可见':'设为公开','post-visibility',JSON.stringify([p.id,p.status==='live'?'private':'live']),'btn')}${button('编辑记录','revise',p.id,'btn')}</div>`;
@@ -89,7 +89,7 @@ function inviteCard(i){
  return `<article class="panel card invitation-card"><div class="between"><div class="invite-peer">${summitAvatar(peer,name,i.tint,i.avatarKey)}<h3>${incoming?"来自":"发给"} ${esc(name)}</h3></div>${tag(i.state)}</div><p>${esc(i.note)}</p>${button('查看对方的公开经历','person',incoming?i.sender:i.recipient,'bare')}${i.reply?`<small>回复 · ${esc(i.reply)}</small>`:''}${incoming&&i.state==='待回复'?button('回复邀请','reply',i.id,'btn small'):''}</article>`;
 }
 function teamNavigation(){
- const buttons=[['map','路线地图','pin'],['people','同行山友','people'],['inbox','我的邀请','message']];
+ const buttons=[['map','徒步地球','pin'],['people','同频山友','people'],['inbox','我的邀请','message']];
  return '<nav class="team-navigation" aria-label="组队功能">'+buttons.map(([key,label,ic])=>{
   const current=state.teamTab===key;
   return '<button type="button" data-act="team-tab" data-key="'+key+'" aria-pressed="'+current+'">'+icon(ic)+label+'</button>';

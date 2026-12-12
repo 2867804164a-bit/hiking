@@ -47,9 +47,9 @@
   A90000000000000000000028 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
    ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
    CODE_SIGN_STYLE = Automatic;
-   CURRENT_PROJECT_VERSION = 1;
+   CURRENT_PROJECT_VERSION = 2;
    INFOPLIST_FILE = Ridgefold/Info.plist;
-   MARKETING_VERSION = 1.0.0;
+   MARKETING_VERSION = 1.1.0;
    PRODUCT_BUNDLE_IDENTIFIER = com.ridgefold.hiking;
    PRODUCT_NAME = "$(TARGET_NAME)";
    SWIFT_VERSION = 5.0;
@@ -58,9 +58,9 @@
   A90000000000000000000029 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
    ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
    CODE_SIGN_STYLE = Automatic;
-   CURRENT_PROJECT_VERSION = 1;
+   CURRENT_PROJECT_VERSION = 2;
    INFOPLIST_FILE = Ridgefold/Info.plist;
-   MARKETING_VERSION = 1.0.0;
+   MARKETING_VERSION = 1.1.0;
    PRODUCT_BUNDLE_IDENTIFIER = com.ridgefold.hiking;
    PRODUCT_NAME = "$(TARGET_NAME)";
    SWIFT_VERSION = 5.0;

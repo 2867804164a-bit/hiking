@@ -7,7 +7,6 @@ let sequence=0,builtinRoutes=[],appliedLink=false;state.online=false;
 const renderers={home:drawHome,tracks:drawTracks,packs:drawPacks,catalog:drawCatalog,field:drawField,team:drawTeam,club:drawClub,messages:drawMessages,center:drawAccountCenter};
 function render(){
  const page=state.page;enterPage(page);renderSummitNav(page);
- const acct=el('account');acct.innerHTML=(state.me?'<span class="member-initial">'+avatarFace(state.me.id,state.me.name,state.me.avatarKey)+'</span>':icon('user'))+'<span class="member-name">'+esc(state.me?.name||'登录')+'</span>';acct.dataset.act='account';
  document.title=tabs.find(t=>t[0]===page)[1]+' · Ridgefold';
  document.body.classList.toggle('team-page',page==='team');
  if(page!=='team')stopGlobe();
@@ -34,11 +33,11 @@ async function go(page){
  state.page=page;render();window.scrollTo(0,0);await reload();
 }
 function hashPage(){const p=location.hash.slice(1);return Object.prototype.hasOwnProperty.call(renderers,p)?p:'home';}
-window.addEventListener('hashchange',()=>go(hashPage()));
+window.addEventListener('hashchange',()=>{closeGallery();if(dialog.open)close();go(hashPage());});
 window.addEventListener('online',reload);
 window.addEventListener('offline',reload);
-setInterval(()=>{if(!document.hidden&&!bookBusy&&!dialog.open&&!currentGlobe?.interacting()&&(!state.online||(state.page==='team'&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))))reload();},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&!bookBusy)reload();});
+setInterval(()=>{if(!document.hidden&&!bookBusy&&!dialog.open&&!sheet.open&&!currentGlobe?.interacting()&&(!state.online||(state.page==='team'&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))))reload();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&!sheet.open&&!bookBusy)reload();});
 actions.refresh=reload;
 (async()=>{
  try{
