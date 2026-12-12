@@ -1,0 +1,32 @@
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.dialog-fallback{position:fixed;inset:0;margin:auto;z-index:1001;height:fit-content;overflow:auto}
+.dialog-fallback:not([open]){display:none}
+.dialog-shade{position:fixed;inset:0;background:rgba(15,30,40,.45);z-index:1000}
+body.sheet-open{overflow:hidden}
+.multiplayer #modal .field,.multiplayer #modal .pair>*{min-width:0}
+.multiplayer #modal input[type=file],.multiplayer #modal input[type=date]{max-width:100%;min-width:0;width:100%}
+.multiplayer #modal input[type=date]{min-height:44px}
+.multiplayer #modal input[type=date]::-webkit-date-and-time-value{text-align:left}
+.multiplayer .client-version{display:block;margin:6px 0 0;color:#49665d;font-size:13px;font-weight:600}
+@media (max-width:750px),(pointer:coarse){
+ .multiplayer input,.multiplayer textarea,.multiplayer select,.multiplayer #modal input,.multiplayer #modal textarea,.multiplayer #modal select{font-size:16px}
+ .multiplayer dialog[open]{max-height:var(--sheet-space,88vh);overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-padding-top:68px}
+ .multiplayer #modal .modalhead{background:#fff;position:sticky;top:0;z-index:2}
+ .multiplayer .chat-lines{max-height:calc(var(--sheet-space,85vh) * .38);overflow:auto}
+ .multiplayer .chat-lines>.chat-row{flex-shrink:0}
+ .multiplayer .globe-stage,.multiplayer .globe-pin{-webkit-user-select:none;-webkit-touch-callout:none}
+ .multiplayer .earth-tool,.multiplayer #modal .iconbtn{min-height:44px;min-width:44px}
+ .soft-keyboard .multiplayer #nav{visibility:hidden}
+}
+@media (pointer:coarse) and (min-width:751px){
+ .multiplayer .top,.multiplayer main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+ .multiplayer .top{padding-top:env(safe-area-inset-top)}
+ .multiplayer main{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ .multiplayer dialog[open]{bottom:var(--sheet-bottom,0px)}
+}
+@media (max-width:750px){
+ .multiplayer dialog[open]{position:fixed;top:auto;bottom:var(--sheet-bottom,0px)}
+ .multiplayer .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .multiplayer .source-foot{flex-wrap:wrap}
+}
+@media(max-width:360px){.multiplayer #modal .pair{grid-template-columns:minmax(0,1fr)}}

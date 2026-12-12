@@ -24,6 +24,7 @@ function drawCenter() {
     esc(location.host) +
     '</strong><span>' +
     esc(location.origin) +
+    (mobileClient.label ? '</span><span class="client-version">'+esc(mobileClient.label) : '') +
     '</span></div>' +
     button('复制地址', 'center-address', '', 'btn small', 'copy') +
     '</section>' +

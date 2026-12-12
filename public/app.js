@@ -1,15 +1,5 @@
 'use strict';
 document.body.classList.add('multiplayer');
-if(window.visualViewport){
- const fitSheet=()=>{
-  const viewport=window.visualViewport, style=document.documentElement.style;
-  style.setProperty('--sheet-space',Math.floor(viewport.height*.94)+'px');
-  style.setProperty('--sheet-bottom',Math.max(0,window.innerHeight-viewport.offsetTop-viewport.height)+'px');
- };
- window.visualViewport.addEventListener('resize',fitSheet);
- window.visualViewport.addEventListener('scroll',fitSheet);
- fitSheet();
-}
 state.multiplayer=true;
 state.teamTab='map';
 tabs.push(['home','首页','home'],['tracks','徒步轨迹','trail'],['club','广场','tent'],['messages','聊天','message'],['center','个人中心','user']);
@@ -39,11 +29,11 @@ async function reload(){
  render();
 }
 async function go(page){
- if(!Object.hasOwn(renderers,page))page='home';
+ if(!Object.prototype.hasOwnProperty.call(renderers,page))page='home';
  if(location.hash!=='#'+page)history.pushState(null,'','#'+page);
  state.page=page;render();window.scrollTo(0,0);await reload();
 }
-function hashPage(){const p=location.hash.slice(1);return Object.hasOwn(renderers,p)?p:'home';}
+function hashPage(){const p=location.hash.slice(1);return Object.prototype.hasOwnProperty.call(renderers,p)?p:'home';}
 window.addEventListener('hashchange',()=>go(hashPage()));
 window.addEventListener('online',reload);
 window.addEventListener('offline',reload);

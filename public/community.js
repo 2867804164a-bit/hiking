@@ -17,7 +17,7 @@ async function compressedPhoto(file){
  if(!file||!file.size)return null;
  if(file.size>12*1024*1024)throw Error('请选择 12 MB 以内的现场图片');
  const url=URL.createObjectURL(file),img=new Image();
- try{img.src=url;await img.decode();const scale=Math.min(1,1200/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
+ try{await loadLocalImage(img,url);const scale=Math.min(1,1200/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
  canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.8);
  }catch{throw Error('图片读取失败，请使用 JPG、PNG 或 WebP');}finally{URL.revokeObjectURL(url);}
 }
@@ -25,11 +25,11 @@ function submission(kind,p={}){
  const gear=kind==='装备',needsTrack=['经历','路线'].includes(kind),trackRequired=kind==='经历',own=p.uid===state.me?.id, keep=own&&p.id;
  const hint={经历:'写下实际走过的路段、用时和遇到的情况。',路线:'写明起终点、关键路口、路况和参考信息。',交通:'写明出发站、下车点、换乘方式以及班次信息。',装备:'说明称量方式、附件和数据来源。'}[kind];
  const file=(name,accept,required)=>`<input class="evidence-file" name="${name}" type="file" accept="${accept}" ${required?'required':''}>`;
- const trackBox=needsTrack?field('GPX 轨迹'+(keep&&p.track?'（留空沿用）':trackRequired?'':'（可选）'),file('gpx','.gpx,application/gpx+xml',trackRequired&&!(keep&&p.track))+'<small>3 MB 以内。页面展示里程与相对轮廓，原始 GPX 文件仅你自己可下载。</small>'):'';
+ const trackBox=needsTrack?field('GPX 轨迹'+(keep&&p.track?'（留空沿用）':trackRequired?'':'（可选）'),file('gpx',mobileClient.platform?'*/*':'.gpx,application/gpx+xml,application/xml,text/xml',trackRequired&&!(keep&&p.track))+'<small>3 MB 以内。页面展示里程与相对轮廓，原始 GPX 文件仅你自己可下载。</small>'):'';
  const gearBox=gear?`<div class="pair">${field('装备分类',sel('category',p.gear?.category||'配件',cats))}${field('单件重量（克）',`<input type="number" min=".01" max="50000" step=".01" name="grams" value="${esc(p.gear?.grams??'')}" required>`)}</div>${field('称量规格',inp('spec',p.gear?.spec||'',120))}`:'';
  const visibilityBox=field('可见范围',`<select name="visibility"><option value="live"${p.status!=='private'?' selected':''}>公开（所有山友可见）</option><option value="private"${p.status==='private'?' selected':''}>仅自己可见</option></select>`);
- pop((p.id?'编辑':'发布')+kind,form(`<div class="notice">${steps[kind]}</div>${field(gear?'装备型号':'标题',inp('title',p.title||''))}<div class="pair">${field(gear?'品牌':'地区 / 山域',inp('region',p.region||'',50))}${field(gear?'记录日期':'实地日期',datebox('day',p.day||today()))}</div>${gearBox}${field('说明',area('body',p.body||'',2400,6)+`<small>${hint}</small>`)}${trackBox}${field((gear?'装备或称重照片':'现场照片')+(keep&&p.hasPhoto?'（留空沿用）':'（可选）'),file('photo','image/jpeg,image/png,image/webp',false))}${visibilityBox}`,p.id?'保存修改':'发布记录'),async d=>{
- let gpx=null;if(d.gpx?.size){if(d.gpx.size>3*1024*1024)throw Error('GPX 超过 3 MB');gpx=await d.gpx.text();}
+ pop((p.id?'编辑':'发布')+kind,form(`<div class="notice">${steps[kind]}</div>${field(gear?'装备型号':'标题',inp('title',p.title||''))}<div class="pair">${field(gear?'品牌':'地区 / 山域',inp('region',p.region||'',50))}${field(gear?'记录日期':'实地日期',datebox('day',p.day||today()))}</div>${gearBox}${field('说明',area('body',p.body||'',2400,6)+`<small>${hint}</small>`)}${trackBox}${field((gear?'装备或称重照片':'现场照片')+(keep&&p.hasPhoto?'（留空沿用）':'（可选）'),file('photo','image/*',false))}${visibilityBox}`,p.id?'保存修改':'发布记录'),async d=>{
+ let gpx=null;if(d.gpx?.size){if(d.gpx.size>3*1024*1024)throw Error('GPX 超过 3 MB');gpx=await readLocalText(d.gpx);}
  await api('post',{kind,title:d.title,region:d.region,day:d.day,body:d.body,gpx,photo:await compressedPhoto(d.photo),visibility:d.visibility,previous:p.id||null,gear:gear?{grams:Number(d.grams),spec:d.spec,category:d.category}:null});
  close();
  if(state.page==='tracks'){if(d.visibility==='private')trackScope='mine';await reload();}

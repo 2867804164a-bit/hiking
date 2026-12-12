@@ -35,7 +35,7 @@ function receiveBook(owner,remote){
 async function change(fn){
  if(bookBusy)throw Error('正在保存上一项修改');
  if(!state.online||!state.me||state.me.id!==bookOwner)throw Error('请先登录并连接服务器');
- const old=structuredClone(book);const freshAccount=bookRevision===0;
+ const old=typeof structuredClone==='function'?structuredClone(book):JSON.parse(JSON.stringify(book));const freshAccount=bookRevision===0;
  bookBusy=true;++bookGeneration;
  try{
   fn();validateBook(book);
@@ -86,7 +86,7 @@ actions['confirm-del']=async id=>{await change(()=>current().items=current().ite
 actions['share-item']=id=>{const x=current().items.find(i=>i.id===id);signed(()=>submission('装备',{title:x.name,region:x.brand,gear:{grams:x.grams,category:x.category,spec:x.spec||''}}));};
 actions.backup=()=>pop('备份与恢复',`<div class="form"><p>导出当前账号的所有方案和勾选状态。导入后会作为新方案加入。</p>${button('下载方案备份','export','','btn primary')}<label class="field">导入Ridgefold JSON 备份<input id="restore" type="file" accept=".json,application/json"></label>${button('导入方案','restore')}</div>`);
 actions.export=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(book,null,2)],{type:'application/json'}));a.href=url;a.download='Ridgefold行囊-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};
-actions.restore=async()=>{const f=el('restore').files[0];if(!f||f.size>4e6)throw Error('请选择 4 MB 以内的备份');const b=validateBook(JSON.parse(await f.text()));await change(()=>{for(const p of b.plans)book.plans.push({...p,id:uid(),name:(p.name.slice(0,58)+' · 导入')});book.active=book.plans.at(-1).id;});close();drawPacks();toast('已导入 '+b.plans.length+' 个方案');};
+actions.restore=async()=>{const f=el('restore').files[0];if(!f||f.size>4e6)throw Error('请选择 4 MB 以内的备份');const b=validateBook(JSON.parse(await readLocalText(f)));await change(()=>{for(const p of b.plans)book.plans.push({...p,id:uid(),name:(p.name.slice(0,58)+' · 导入')});book.active=book.plans[book.plans.length-1].id;});close();drawPacks();toast('已导入 '+b.plans.length+' 个方案');};
 function allGear(){return state.catalog.concat(state.posts.filter(p=>p.kind==='装备').map(p=>({id:'post-'+p.id,brand:p.region,name:p.title,...p.gear,postId:p.id})));}
 const gearPageSize=36;
 let gearPage=1;

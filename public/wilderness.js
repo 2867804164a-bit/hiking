@@ -102,7 +102,7 @@ document.addEventListener('input',e=>{
  if(id==='search'){search=e.target.value;limit=24;gearList();}
 });
 document.addEventListener('change',e=>{if(e.target.id==='cat'){filter=e.target.value;limit=24;gearList();}if(e.target.id==='plan'){planId=e.target.value;setup();}});
-window.render_game_to_text=()=>JSON.stringify(game&&!preparing?{screen:game.status,route:game.route,turn:game.turn,km:game.km,energy:game.energy,food:game.food,stage:E.stage(game),marks:game.marks,weather:E.conditions(game),time:E.timeLabel(game.minutes),load:E.load(game),water:game.water,actions:E.actions,last:game.log.at(-1)}:{screen:'setup',route:routeId,gear:selected,weight:E.packing(kit(),water,food).total,capacity:E.CAP});
+window.render_game_to_text=()=>JSON.stringify(game&&!preparing?{screen:game.status,route:game.route,turn:game.turn,km:game.km,energy:game.energy,food:game.food,stage:E.stage(game),marks:game.marks,weather:E.conditions(game),time:E.timeLabel(game.minutes),load:E.load(game),water:game.water,actions:E.actions,last:game.log[game.log.length-1]}:{screen:'setup',route:routeId,gear:selected,weight:E.packing(kit(),water,food).total,capacity:E.CAP});
 window.advanceTime=()=>{}; // Turns advance only when the player chooses an action.
 window.addEventListener('resize',()=>{if($('trail'))drawTrail(game&&!preparing?E.routeOf(game):E.routes.find(r=>r.id===routeId),preparing?null:game);});
 async function boot(){

@@ -72,7 +72,7 @@ actions['summit-page']=value=>{feedView.page=Number(value);drawClub();window.scr
 actions['summit-reload']=loadClub;
 actions['summit-compose']=()=>signed(()=>pop('发广场话题',form(
   '<div class="pair">'+field('频道',sel('circle',feedView.circle==='全部'?'山野闲谈':feedView.circle,summitCircles.slice(1)))+field('类型',sel('kind',feedView.kind==='提问'?'提问':'讨论',['讨论','提问']))+'</div>'+
-  field('标题',inp('title','',80))+field('正文',area('body','',1600,1))+field('随帖照片（可选）','<input type="file" name="photo" accept="image/jpeg,image/png,image/webp">'),'发布话题'),async d=>{
+  field('标题',inp('title','',80))+field('正文',area('body','',1600,1))+field('随帖照片（可选）','<input type="file" name="photo" accept="image/*">'),'发布话题'),async d=>{
     const r=await api('social/topic',{...d,photo:await compressedPhoto(d.photo)});
     feedView.circle=d.circle;feedView.kind='全部';feedView.sort='最新';feedView.page=0;drawClub();await openTopic(r.id);
   }));
@@ -94,7 +94,7 @@ async function openTopic(id){
     pop(t.title,'<div class="summit-author">'+summitAvatar(t.uid,t.name,t.tint,t.avatarKey)+'<div><b>'+esc(t.name)+'</b><small>'+esc(t.circle+' · '+stamp(t.created))+'</small></div></div><p class="summit-body">'+esc(t.body)+'</p>'+
       (t.hasPhoto?'<img class="summit-photo" alt="随帖照片" src="/api/social/photo?id='+t.id+'">':'')+
       button('赞 '+t.likes,'summit-like',JSON.stringify([t.id,!t.liked]),t.liked?'btn small liked':'btn small')+deleteTopicButton(t)+
-      '<h3 id="reply-count">回复 · '+t.replies+'</h3><div id="topic-replies" data-topic="'+t.id+'" data-last="'+(detail.rows.at(-1)?.id||0)+'">'+(detail.more?button('更早的回复','summit-earlier-replies',JSON.stringify([t.id,detail.rows[0].id])):'')+(detail.rows.map(replyLine).join('')||statusBlock('还没有回复'))+'</div>'+
+      '<h3 id="reply-count">回复 · '+t.replies+'</h3><div id="topic-replies" data-topic="'+t.id+'" data-last="'+(detail.rows[detail.rows.length-1]?.id||0)+'">'+(detail.more?button('更早的回复','summit-earlier-replies',JSON.stringify([t.id,detail.rows[0].id])):'')+(detail.rows.map(replyLine).join('')||statusBlock('还没有回复'))+'</div>'+
       (state.me?form(field('写回复',area('body','',600,1)),'发送回复'):button('登录后回复','summit-login-reply',id,'btn primary')),async d=>{
         await api('social/reply',{id:t.id,body:d.body});await openTopic(t.id);if(state.page==='club')loadClub();
       });
@@ -126,7 +126,7 @@ setInterval(async()=>{
       list.innerHTML=button('更早的回复','summit-earlier-replies',JSON.stringify([d.topic.id,d.rows[0].id]));
     }else list.querySelector('.summit-status')?.remove();
     list.insertAdjacentHTML('beforeend',added.map(replyLine).join(''));
-    list.dataset.last=added.at(-1).id;el('reply-count').textContent='回复 · '+d.topic.replies;
+    list.dataset.last=added[added.length-1].id;el('reply-count').textContent='回复 · '+d.topic.replies;
    }catch(e){
     if(e.status===404 && list.isConnected && dialog.open){
       pop('帖子已删除',statusBlock('这条帖子已由作者删除。'));
@@ -166,7 +166,7 @@ async function preparePortrait(file){
   if(!file.size||file.size>12*1024*1024)throw Error('请选择 12 MB 以内的图片');
   const image=new Image(),url=URL.createObjectURL(file);
   try{
-    image.src=url;await image.decode();
+    await loadLocalImage(image,url);
     const side=Math.min(image.naturalWidth,image.naturalHeight);
     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
     const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);
@@ -179,7 +179,7 @@ actions['summit-edit']=()=>signed(async()=>{
   const {user:p}=await api('social/member?id='+state.me.id);
   let portraitJob;
   const picker='<div class="portrait-editor"><span id="portrait-preview" class="portrait-preview tone-'+Math.max(0,summitTints.indexOf(p.tint))+'">'+avatarFace(p.id,p.name,p.avatarKey)+'</span>'+
-    field('上传头像','<input name="portrait" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG、PNG 或 WebP，最多 12 MB，居中裁成方形。</small>')+'</div>'+
+    field('上传头像','<input name="portrait" type="file" accept="image/*"><small>JPG、PNG 或 WebP，最多 12 MB，居中裁成方形。</small>')+'</div>'+
     '<button class="bare" type="button" id="portrait-reset" '+(p.avatarKey?'':'hidden')+'>恢复默认头像</button>';
   pop('编辑个人主页',form(picker+field('个人简介',area('bio',p.bio,160))+field('默认头像颜色',sel('tint',p.tint,summitTints)),'保存主页'),async d=>{
     const result=await portraitJob;
