@@ -7,16 +7,18 @@ let earthTexturePromise;
 let earthDetailPromise,earthTiles;
 let currentGlobe;
 const rad=Math.PI/180;
-motionPreference.addEventListener('change',e=>{
+function onMotionChange(e){
  if(e.matches){
   globeState.paused=true;currentGlobe?.restart();
   const control=document.querySelector('[data-act="earth-spin"]');
   if(control){control.textContent='开始自转';control.setAttribute('aria-pressed','false');}
  }
-});
+}
+if(motionPreference.addEventListener)motionPreference.addEventListener('change',onMotionChange);
+else motionPreference.addListener(onMotionChange);
 function readEarthTexture(){
  if(!earthTexturePromise)earthTexturePromise=(async()=>{
-  const img=el('earth-texture');await img.decode();
+  const img=el('earth-texture');if(!img.complete||!img.naturalWidth)await loadLocalImage(img,img.src);
   const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
   return {pixels:ctx.getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height};

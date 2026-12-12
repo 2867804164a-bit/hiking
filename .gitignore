@@ -21,3 +21,19 @@ Thumbs.db
 联网设置/
 当前公网地址.txt
 用户数据/
+
+# 移动端本机构建和签名材料
+.gradle/
+.idea/
+local.properties
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.pfx
+xcuserdata/
+DerivedData/
+mobile/**/build/
