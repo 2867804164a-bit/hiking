@@ -1,4 +1,13 @@
-# 山序 Trailpack（多人版）
+# Ridgefold（多人版）
+
+## 手机版 1.0.0
+
+| 系统 | 直接在手机上打开 | 下载源码后构建 |
+| --- | --- | --- |
+| Android | [安卓端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=android) | [安卓端 · 应用工程](mobile/android/) |
+| iOS | [iOS 端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=ios) | [iOS 端 · 应用工程](mobile/ios/) |
+
+两个平台共用账号和数据。[查看安装步骤、版本区别和测试范围](mobile/README.md)
 
 面向徒步场景的轻量级行囊规划、装备图鉴、山野记录轨迹分享与队友匹配工具。
 
