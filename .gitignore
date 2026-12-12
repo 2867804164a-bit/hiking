@@ -36,4 +36,5 @@ local.properties
 *.pfx
 xcuserdata/
 DerivedData/
-mobile/**/build/
+android/**/build/
+ios/**/build/

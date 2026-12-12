@@ -1,5 +1,9 @@
 # Ridgefold 安卓端 · 应用工程
 
+[下载安卓测试 APK](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-Android-1.0.0-debug.apk) · [下载安卓源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-Android-1.0.0-Source.zip)
+
+此 APK 供测试使用，已验证调试签名，尚未做真机测试。
+
 版本 1.0.0，Android 8.0 及以上。用 Android Studio 打开本目录，入口为 `app/src/main/java/com/ridgefold/hiking/MainActivity.java`。这是使用 Android 系统 WebView 的联网客户端。仅申请联网权限。头像、照片、GPX 和备份通过系统文件选择器读写。
 
 ## 运行
@@ -11,4 +15,4 @@
 
 应用只在内置浏览器中打开同源页面，外部 HTTPS 链接交给系统浏览器。系统返回键优先关闭弹窗，然后返回上一页。请保持系统 WebView 为可用的新版。
 
-直接使用手机浏览器可打开 [安卓端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=android)。[查看四个版本的区别](../README.md)
+直接使用手机浏览器可打开 [安卓端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=android)。[查看三端入口](https://github.com/2867804164a-bit/hiking#选择你的平台)

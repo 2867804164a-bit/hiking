@@ -1,5 +1,9 @@
 # Ridgefold iOS 端 · 应用工程
 
+[下载 iOS 源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-iOS-1.0.0-Source.zip)
+
+下载后用 Mac 打开 Xcode 工程。当前未提供已签名的 IPA 安装包。
+
 版本 1.0.0，支持 iPhone 和 iPad，部署目标 iOS 15.4 及以上。Swift、UIKit 和 WKWebView 客户端通过 HTTPS 访问共用服务器。使用系统照片和文件选择器上传，下载时可选「存储到文件」。支持从屏幕左边缘滑动返回。
 
 ## 运行
@@ -15,4 +19,4 @@
 xcodebuild -project Ridgefold.xcodeproj -scheme Ridgefold -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-直接使用 Safari 可打开 [iOS 端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=ios)。[查看四个版本的区别](../README.md)
+直接使用 Safari 可打开 [iOS 端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=ios)。[查看三端入口](https://github.com/2867804164a-bit/hiking#选择你的平台)

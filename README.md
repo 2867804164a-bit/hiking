@@ -1,20 +1,29 @@
-# Ridgefold（多人版）
+# Ridgefold · 户外徒步
 
-## 手机版 1.0.0
+规划行囊、查看路线、记录徒步经历，或在同一路线上寻找队友。网页端、iOS 端和安卓端共用服务器。用同一账号登录，即可在不同设备上继续使用。
 
-| 系统 | 直接在手机上打开 | 下载源码后构建 |
+## 选择你的平台
+
+| 平台 | 直接使用 | 源码与构建 |
 | --- | --- | --- |
-| Android | [安卓端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=android) | [安卓端 · 应用工程](mobile/android/) |
-| iOS | [iOS 端 · 网页版](https://composite-plausibly-system.ngrok-free.dev/?platform=ios) | [iOS 端 · 应用工程](mobile/ios/) |
+| **网页端** | [浏览器打开](https://composite-plausibly-system.ngrok-free.dev/) · [手机添加到主屏幕](web/#手机添加到主屏幕) | [网页端目录](web/) · [下载网页与服务端源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-Web-1.0.0-Source.zip) |
+| **iOS 端** | [iPhone / iPad 用 Safari 打开](https://composite-plausibly-system.ngrok-free.dev/?platform=ios) | [iOS 工程](ios/) · [下载 Xcode 源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-iOS-1.0.0-Source.zip) |
+| **安卓端** | [下载安卓测试 APK](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-Android-1.0.0-debug.apk) · [用浏览器打开](https://composite-plausibly-system.ngrok-free.dev/?platform=android) | [安卓工程](android/) · [下载 Android Studio 源码](https://github.com/2867804164a-bit/hiking/releases/download/v1.0.0-preview.1/Ridgefold-Android-1.0.0-Source.zip) |
 
-两个平台共用账号和数据。[查看安装步骤、版本区别和测试范围](mobile/README.md)
+[查看 1.0.0 预发布文件和测试范围](https://github.com/2867804164a-bit/hiking/releases/tag/v1.0.0-preview.1)
 
-面向徒步场景的轻量级行囊规划、装备图鉴、山野记录轨迹分享与队友匹配工具。
+安卓 APK 使用调试签名，尚未做真机测试。iOS 提供 Xcode 工程，尚未在 Mac 上编译签名，暂无可直接安装的 IPA。手机网页无需安装应用。首次打开网页若出现 ngrok 提示，确认地址后点 **Visit Site**。
 
-## 目录结构（源码与资源已解包整理）
+## 仓库结构
+
+网页端构建入口在 [web/](web/)，三端共用的界面和数据在 [public/](public/)，账号及同步服务在 [server/](server/) 和 [business.js](business.js)。
 
 ```text
 hiking/
+├── web/                 # 网页端说明与资源打包脚本
+├── ios/                 # iOS 端 Xcode 工程
+├── android/             # 安卓端 Android Studio 工程
+├── server/              # 三端共用的联网服务
 ├── business.js          # 后端业务规则、SQLite 数据库与 /api/* 接口
 ├── public/              # 前端页面、脚本、样式与静态资源（原 assets.zip 内容）
 │   ├── index.html       # 主入口页面
