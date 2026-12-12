@@ -111,13 +111,13 @@ async function boot(){
  const [data,user]=await Promise.all([fetch('/catalog.json').then(r=>{if(!r.ok)throw Error('装备图鉴载入失败');return r.json();}),call('me')]);catalog=data;me=user;
  if(!me){
    $('account').textContent='尚未登录';
-   $('story').innerHTML=hero(E.routes[0],'雾线来信','山径邮务局','使用山序账号登录，行囊和邮路进度会保存在同一台服务器。')+'<section class="panel"><h2>登录后接取委托</h2><a class="primary" href="/#center">前往个人中心登录</a></section>';
+   $('story').innerHTML=hero(E.routes[0],'雾线来信','山径邮务局','使用Ridgefold 账号登录，行囊和邮路进度会保存在同一台服务器。')+'<section class="panel"><h2>登录后接取委托</h2><a class="primary" href="/#center">前往个人中心登录</a></section>';
    return;
  }
  const [save,book]=await Promise.all([call('expedition'),call('book')]);game=save.game;revision=save.revision;plans=book.book?.plans||[];
  }
  byId=new Map(catalog.map(x=>[x.id,x]));
  selected=['3f-tutor-m','naturehike-cw400','firemaple-300t','3f-shell-m','nitecore-nu20-classic'].filter(id=>byId.has(id));if(!selected.length)selected=[catalog[0].id];
- $('account').innerHTML=me?escapeHtml(me.name):offlineFile?'自由试玩':'<a href="/#center">登录山序以保存</a>';show();
+ $('account').innerHTML=me?escapeHtml(me.name):offlineFile?'自由试玩':'<a href="/#center">登录 Ridgefold以保存</a>';show();
 }
 boot().catch(e=>{$('story').textContent='驿站连接失败。'+e.message+'，请刷新重试。';});
