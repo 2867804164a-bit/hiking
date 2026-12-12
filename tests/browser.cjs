@@ -16,7 +16,7 @@ try{
  await new Promise((r,j)=>{server.stdout.once('data',r);server.once('exit',code=>j(Error('Host exited with code '+code)));});
  console.log('Starting browser');
 browser=await chromium.launch({headless:true,...(process.env.CI?{}:{channel:'msedge'})});const errors=[];
-async function newPage(){const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:process.argv.includes('--globe'),serviceWorkers:'block'});
+async function newPage(){const ctx=await browser.newContext({timezoneId:process.argv.includes('--globe')?'Pacific/Honolulu':'Asia/Shanghai',viewport:{width:390,height:844},hasTouch:process.argv.includes('--globe'),serviceWorkers:'block'});
 await ctx.route(base+'/**',async route=>{const req=route.request(),headers={...await req.allHeaders(),host:'trails.test'};delete headers['accept-encoding'];const data=req.postDataBuffer();
 const res=await new Promise((resolve,reject)=>{const proxy=http.request({hostname:'127.0.0.1',port,path:new URL(req.url()).pathname+new URL(req.url()).search,method:req.method(),headers},resp=>{const buffers=[];resp.on('data',b=>buffers.push(b));resp.on('end',()=>resolve({status:resp.statusCode,headers:resp.headers,body:Buffer.concat(buffers)}));});proxy.on('error',reject);proxy.end(data);});
 if(res.headers['set-cookie']){for(const line of res.headers['set-cookie'])await ctx.addCookies([{name:'sid',value:line.split(';')[0].slice(4),url:base,secure:true,httpOnly:true}]);delete res.headers['set-cookie'];}
