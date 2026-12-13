@@ -8,6 +8,14 @@ import release
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_initial_navigation_keeps_session(self):
+        # The first navigation must see the same gateway as script and API requests.
+        root = version.ROOT
+        android = (root/'android/app/src/main/java/com/ridgefold/hiking/MainActivity.java').read_text('utf-8')
+        ios = (root/'ios/Ridgefold/AppDelegate.swift').read_text('utf-8')
+        self.assertNotIn('ngrok-skip-browser-warning', android.split('private void home()')[1].split('private void failed()')[0])
+        self.assertNotIn('ngrok-skip-browser-warning', ios.split('private func openHome()')[1].split('private func trusted')[0])
+
     def test_increment(self):
         self.assertEqual(version.resolve('1.2.0','v1.1.0'),'1.2.0')
         self.assertEqual(version.resolve('1.2.0','v1.2.9'),'1.2.10')

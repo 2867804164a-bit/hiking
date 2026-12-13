@@ -1,5 +1,7 @@
 # Ridgefold iOS 端 · 应用工程
 
+如首次打开出现 ngrok 访问提示，请先核对域名是否为 `composite-plausibly-system.ngrok-free.dev`，确认后选择 **Visit Site**。不要清除已有网站数据。
+
 [下载 iOS 源码](https://github.com/2867804164a-bit/hiking/releases/latest/download/Ridgefold-iOS-Source.zip)
 
 下载后用 Mac 打开 Xcode 工程。当前未提供已签名的 IPA 安装包。

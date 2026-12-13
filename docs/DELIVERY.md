@@ -1,5 +1,7 @@
 # Ridgefold 正式发布与更新指南
 
+如首次打开出现 ngrok 访问提示，请先核对域名是否为 `composite-plausibly-system.ngrok-free.dev`，确认后选择 **Visit Site**。不要清除已有网站数据。
+
 [最新稳定版](https://github.com/2867804164a-bit/hiking/releases/latest) · [固定下载入口](../README.md) · [主机运维](../deploy/README.md)
 
 ## 普通用户
