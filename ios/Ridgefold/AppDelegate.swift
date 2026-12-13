@@ -38,7 +38,8 @@ final class RidgefoldViewController: UIViewController, WKNavigationDelegate, WKU
         ])
         web.evaluateJavaScript("navigator.userAgent") { [weak self] result, _ in
             guard let self = self else { return }
-            self.web.customUserAgent = (result as? String ?? "Mobile") + " RidgefoldIOS/1.1"
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+            self.web.customUserAgent = (result as? String ?? "Mobile") + " RidgefoldIOS/" + version
             self.openHome()
         }
     }

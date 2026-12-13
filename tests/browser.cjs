@@ -45,6 +45,43 @@ await shot(explorer,'catalog');
 await explorer.locator('#nav a[href="#team"]').click();
 await explorer.locator('.globe-pin.active:visible').waitFor();
 await shot(explorer,'map');
+// Use the packaged version first. Intercept only the staged upgrade and GitHub
+// response so tests never depend on a public release or network connectivity.
+const version=await explorer.evaluate(()=>document.querySelector('meta[name=ridgefold-version]').content);
+assert.match(version,/^\d+\.\d+\.\d+$/);
+assert.equal((await explorer.evaluate(()=>fetch('/version.json').then(r=>r.json()))).version,version);
+const next=version.replace(/^\d+/,v=>Number(v)+1);
+const releaseApi='https://api.github.com/repos/2867804164a-bit/hiking/releases/latest';
+let githubUnavailable=false;
+await explorer.route(releaseApi,route=>route.fulfill({
+ status:githubUnavailable?503:200,headers:{'access-control-allow-origin':'*'},
+ json:{tag_name:'v'+next,draft:false,prerelease:false}
+}));
+const openSettings=async()=>{
+ await explorer.getByRole('button',{name:'打开菜单'}).click();
+ await explorer.locator('[data-act=gallery-settings]').click();
+};
+await openSettings();
+const panel=explorer.locator('#software-updates'),status=panel.locator('[role=status]');
+await status.filter({hasText:'当前页面与服务器版本一致'}).waitFor();
+assert.equal(await panel.getByText('刷新并更新').isVisible(),false);
+await panel.getByRole('button',{name:'检查更新'}).click();
+await status.filter({hasText:'GitHub 最新稳定版 '+next}).waitFor();
+assert((await panel.getByRole('link',{name:'下载 Windows x64'}).getAttribute('href')).endsWith('/releases/latest/download/Ridgefold-Windows-x64.zip'));
+await explorer.route(base+'/version.json',route=>route.fulfill({json:{version:next}}));
+githubUnavailable=true;
+await panel.getByRole('button',{name:'检查更新'}).click();
+await status.filter({hasText:'暂时无法查询 GitHub'}).waitFor();
+await panel.getByRole('button',{name:'刷新并更新'}).waitFor();
+assert(await explorer.evaluate(()=>document.body.classList.contains('update-available')));
+await explorer.unroute(base+'/version.json');
+await Promise.all([explorer.waitForEvent('domcontentloaded'),panel.getByRole('button',{name:'刷新并更新'}).click()]);
+await explorer.locator('.globe-pin.active:visible').waitFor();
+await openSettings();
+await status.filter({hasText:'当前页面与服务器版本一致'}).waitFor();
+assert.equal(await panel.getByText('刷新并更新').isVisible(),false);
+assert.deepEqual(errors,[]);
+console.log('PASS version manifest, staged release, offline fallback, explicit update and same page restoration');
 await explorer.context().close();
 console.log("PASS official entry, drawer, publish sheet, atlas & catalog");
 const a=await newPage();await account(a,true);await shot(a,'packs');await a.locator('[data-check]').first().check();await a.waitForFunction(()=>!bookBusy&&current().items.some(i=>i.checked));

@@ -50,11 +50,11 @@ actions.drawer=()=>{
  showGallery('drawer','<button class="menu-key" data-act="close-gallery" aria-label="关闭菜单"><i></i><i></i><i></i></button>'+
   '<button data-act="account" class="drawer-user"><span><strong id="sheet-name">'+esc(user?.name||'登录 Ridgefold')+'</strong><small>'+(user?'山友 ID · '+user.id:'注册或登录')+'</small></span><span class="summit-avatar">'+(user?avatarFace(user.id,user.name,user.avatarKey):icon('user'))+'</span></button>'+
   '<nav aria-label="更多功能">'+tools.map(([page,label,b],i)=>'<a href="'+(i===3?'/wilderness.html':'#'+page)+'">'+toolArt[i]+label+(b?'<small>'+esc(b)+'</small>':'')+'</a>').join('')+'</nav>'+
-  '<div class="drawer-tail">'+button('设置与离线备份','gallery-settings','','bare','pack')+button(user?'切换账号':'登录或注册',user?'switch-account':'account','','bare','user')+'<small>RIDGEFOLD　1.1.0</small></div>');
+  '<div class="drawer-tail">'+button('设置与离线备份','gallery-settings','','bare','pack')+button(user?'切换账号':'登录或注册',user?'switch-account':'account','','bare','user')+'<small>RIDGEFOLD　'+esc(ridgeUpdates.currentWeb||'')+'</small></div>');
 };
 actions['switch-account']=()=>pop('切换账号','<p>退出当前账号后，可登录另一位山友的账号。</p>'+button('退出并切换','switch-confirm','','btn primary'));
 actions['switch-confirm']=async()=>{await actions.logout();auth();};
-actions['gallery-settings']=()=>pop('设置与离线备份','<p>'+esc(mobileClient.label||'网页端')+' · '+esc(location.host)+'</p><div class="form">'+button('账号管理','account','','btn')+button('复制服务器地址','center-address','','btn')+button('备份与恢复行囊','export-settings','','btn')+'</div>');
+actions['gallery-settings']=()=>{pop('设置与离线备份','<p>'+esc(mobileClient.label||'网页端')+' · '+esc(location.host)+'</p><div class="form">'+button('账号管理','account','','btn')+button('复制服务器地址','center-address','','btn')+button('备份与恢复行囊','export-settings','','btn')+'</div>'+ridgeUpdates.settings());ridgeUpdates.show();};
 actions['export-settings']=()=>{close();signed(actions.backup);};
 actions.publish=()=>showGallery('publish','<div class="between"><h2 id="sheet-name">发布与记录</h2>'+ib('关闭','close-gallery','','close')+'</div><div class="publish-grid">'+
  ['发山野动态','上传 GPX 轨迹','发起匹配意向','记录装备重量'].map((label,i)=>'<button data-act="'+['summit-compose','submit','profile','weigh'][i]+'" data-key="'+(i===1?'经历':'')+'">'+toolArt[4+i]+label+'</button>').join('')+'</div>');

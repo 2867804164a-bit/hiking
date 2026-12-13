@@ -147,3 +147,13 @@ body.multiplayer #app #catalog-cards{grid-template-columns:repeat(auto-fill,minm
 #app .activity-menu .activity-tile .ico{color:#151613}
 #app .hero-copy h1{font-weight:750}
 @media(max-width:380px){#app .team-navigation button .ico{display:none}.hero-copy>div a{font-size:10px;padding-inline:7px}}
+
+.update-available #gallery-head .menu-key{position:relative}
+.update-available #gallery-head .menu-key:after{content:"";position:absolute;right:6px;top:8px;border-radius:50%;background:#5b7e32;width:8px;height:8px;box-shadow:0 0 0 2px white}
+.update-available .drawer-tail [data-act=gallery-settings]:after{content:"有更新";display:inline-block;color:#42601f;background:#ebf4dc;padding:2px 6px;border-radius:99px;font-size:11px;white-space:nowrap}
+#software-updates{margin-top:18px;padding:16px 0 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#software-updates p,#software-updates small{display:block;color:#4c5448;line-height:1.6;overflow-wrap:anywhere}
+#software-updates p{margin:8px 0;font-size:14px}
+.update-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px;margin:12px 0}
+.update-controls .btn{min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.update-controls .btn[hidden]{display:none}
