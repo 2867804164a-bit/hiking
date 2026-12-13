@@ -64,6 +64,8 @@ static class App {
         var f=r.PathPart=="/"?"index.html":r.PathPart.Substring(1);string type;
         if(!Regex.IsMatch(f,@"\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z")||!Types.TryGetValue(Path.GetExtension(f),out type)){r.Error(404,"文件不存在");return;}
         var asset=Assets.Read(f);if(asset==null && f.EndsWith(".jpg") && (f.StartsWith("photo-")||f.StartsWith("diagram-"))){asset=Assets.Read(Path.ChangeExtension(f,".webp"));type="image/webp";}if(asset==null){r.Error(404,"文件不存在");return;}
+        if(f=="version.json" || f.EndsWith(".html") || f.EndsWith(".js") || f.EndsWith(".css") || f.EndsWith(".webmanifest"))
+            r.Out["Cache-Control"]="no-cache";
         r.Send(200,type,asset);
     }
     static readonly string Home=Path.GetFullPath(Path.Combine(Root,".."));

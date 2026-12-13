@@ -1,105 +1,206 @@
-name: Ridgefold build and release
+name: Ridgefold stable delivery
 on:
   workflow_dispatch:
   pull_request:
     branches: [main]
   push:
     branches: [main]
-    tags: ['v[0-9]*']
+
+# The publishing run owns its version slot until the draft has been verified.
+concurrency:
+  group: ridgefold-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
+env:
+  PYTHONUTF8: '1'
+
 jobs:
-  windows-web:
-    runs-on: windows-2022
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Build the Windows host and web assets
-        shell: pwsh
-        run: ./windows/build.ps1
-      - name: Test packaged application with an isolated database
-        shell: pwsh
-        run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
-          npx playwright install chromium
-          if ($LASTEXITCODE) { throw 'Browser installation failed' }
-          Write-Host "Checking packaged host"
-          node.exe --version
-          & node.exe tests/browser.cjs --globe
-          if ($LASTEXITCODE) { throw "Globe test failed with $LASTEXITCODE" }
-          & node.exe tests/browser.cjs
-          if ($LASTEXITCODE) { throw 'Integration test failed' }
-          $version=(Get-Content -Raw VERSION).Trim()
-          git archive --format=zip --output=dist/Ridgefold-Web-$version-Source.zip HEAD web public server business.js docs/使用说明.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-web
-          path: dist/*.zip
-          if-no-files-found: error
-  android:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      previous: ${{ steps.plan.outputs.previous }}
+      changed: ${{ steps.plan.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Build and verify Android test APK
-        run: |
-          gradle -p android :app:assembleDebug --no-daemon
-          version="$(cat VERSION)"
-          mkdir dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Ridgefold-Android-$version-debug.apk
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose dist/*.apk
-          git archive --format=zip --output=dist/Ridgefold-Android-$version-Source.zip HEAD:android
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: dist/*
-          if-no-files-found: error
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compile Swift and resources for iOS Simulator
-        run: |
-          xcodebuild -quiet -project ios/Ridgefold.xcodeproj -scheme Ridgefold -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/ridgefold" CODE_SIGNING_ALLOWED=NO build
-          version="$(cat VERSION)"
-          mkdir dist
-          app="$RUNNER_TEMP/ridgefold/Build/Products/Debug-iphonesimulator/Ridgefold.app"
-          test -x "$app/Ridgefold"
-          ditto -c -k --keepParent "$app" dist/Ridgefold-iOS-$version-Simulator.zip
-          git archive --format=zip --output=dist/Ridgefold-iOS-$version-Source.zip HEAD:ios
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: dist/*
-          if-no-files-found: error
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows-web, android, ios]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: packages
-          merge-multiple: true
-      - name: Publish only tagged builds after all tests pass
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate inputs, release guards and generated notes
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
-          test "$(find packages -type f | wc -l)" -eq 6
-          (cd packages && sha256sum Ridgefold-* > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --title "Ridgefold $GITHUB_REF_NAME · 画廊版" --notes-file CHANGELOG.md
+          python3 ci/release.py lint
+          python3 ci/test_delivery.py
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          python3 ci/version.py plan "$latest"
+          cat NOTES.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: notes
+          path: NOTES.md
+          if-no-files-found: error
+          overwrite: true
+
+  windows-web:
+    needs: plan
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+      - name: Package desktop, server and web
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference=$true
+          python ci/version.py stamp "${{ needs.plan.outputs.version }}" "$env:GITHUB_SHA"
+          ./windows/build.ps1
+          python ci/source.py Web
+      - name: Test DB migration and live upgrade with isolated data
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference=$true
+          pwsh -NoProfile -File tests/database.ps1
+          pwsh -NoProfile -File tests/deploy.ps1 -LiveSmoke
+      - name: Exercise actual packaged service and browsers
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference=$true
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          npx playwright install chromium
+          node.exe tests/browser.cjs --globe
+          node.exe tests/browser.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bundle-windows-web
+          path: dist/*.zip
+          if-no-files-found: error
+          overwrite: true
+
+  android:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile Android and inspect manifest
+        run: |
+          python3 ci/version.py stamp "${{ needs.plan.outputs.version }}" "$GITHUB_SHA"
+          gradle -p android :app:assembleRelease :app:testReleaseUnitTest --no-daemon
+          python3 ci/source.py Android
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/Ridgefold-Android.apk
+          tool=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$tool" dump badging dist/Ridgefold-Android.apk > manifest.txt
+          grep -F "package: name='com.ridgefold.hiking'" manifest.txt
+          grep -F "versionName='${{ needs.plan.outputs.version }}'" manifest.txt
+          grep -F 'launchable-activity:' manifest.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bundle-android
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  ios:
+    needs: plan
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build the iOS Simulator app and inspect its version
+        run: |
+          python3 ci/version.py stamp "${{ needs.plan.outputs.version }}" "$GITHUB_SHA"
+          xcodebuild -quiet -project ios/Ridgefold.xcodeproj -scheme Ridgefold -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/ridgefold" CODE_SIGNING_ALLOWED=NO build
+          python3 ci/source.py iOS
+          app="$RUNNER_TEMP/ridgefold/Build/Products/Debug-iphonesimulator/Ridgefold.app"
+          test -x "$app/Ridgefold"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" = "${{ needs.plan.outputs.version }}"
+          ditto -c -k --keepParent "$app" dist/Ridgefold-iOS-Simulator.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bundle-ios
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  verify:
+    needs: [plan, windows-web, android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: bundle-*
+          path: packages
+          merge-multiple: true
+      - name: Reject incomplete, mismatched or sensitive artifacts
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          PYTHONPATH=ci python3 -c 'from release import *; verify(Path("packages"),os.environ["VERSION"],os.environ["GITHUB_SHA"])'
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.plan.outputs.changed == 'true'
+    needs: [plan, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: bundle-*
+          path: packages
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: notes
+          path: notes
+      # No repository checkout or Gradle process while the signing credential is present.
+      - name: Sign release APK and enforce certificate continuity
+        env:
+          SIGNING: ${{ secrets.RIDGEFOLD_ANDROID_SIGNING }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SIGNING"
+          key="$RUNNER_TEMP/ridgefold.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING" | jq -er .store | base64 -d > "$key"
+          export KS_PASS="$(printf '%s' "$SIGNING" | jq -er .password)"
+          unset SIGNING
+          tool=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          apk=packages/Ridgefold-Android.apk
+          "$tool" sign --ks "$key" --ks-key-alias ridgefold --ks-pass env:KS_PASS --v4-signing-enabled false "$apk"
+          unset KS_PASS
+          "$tool" verify --verbose --print-certs "$apk" > signing.txt
+          grep -Fi 'certificate SHA-256 digest: 2699c07f1aa977be7cf84e3ea6ab87e8b2d976e8566500fbe8ca174f16e39cbd' signing.txt
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: source
+          persist-credentials: false
+      - name: Recheck all downloads and promote a verified draft to latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 source/ci/release.py publish "${{ needs.plan.outputs.version }}" "${{ needs.plan.outputs.previous }}"

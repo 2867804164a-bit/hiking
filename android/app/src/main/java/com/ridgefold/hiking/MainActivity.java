@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         config.setAllowFileAccess(false);
         config.setAllowContentAccess(false);
         config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        config.setUserAgentString(config.getUserAgentString() + " RidgefoldAndroid/1.1");
+        config.setUserAgentString(config.getUserAgentString() + " RidgefoldAndroid/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {

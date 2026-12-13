@@ -6,6 +6,8 @@ if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid VERSION'}
 $dist=Join-Path $source 'dist'
 $root=Join-Path $dist 'Ridgefold-Windows'
 $folder=Join-Path $root '服务程序'
+$manifest=Get-Content -Raw "$source/public/version.json"|ConvertFrom-Json
+if($manifest.version -ne $version){throw 'Run python ci/version.py stamp before building'}
 if(!(Test-Path $Runtime)){
  Invoke-WebRequest 'https://github.com/2867804164a-bit/hiking/releases/download/v1.0-windows-bundle/hiking-windows-bundle-v1.0.zip' -OutFile $Runtime
 }
@@ -14,6 +16,8 @@ $lib=Join-Path $env:TEMP ('ridgefold-'+[guid]::NewGuid())
 Expand-Archive -LiteralPath $Runtime -DestinationPath $lib
 if(Test-Path $root){throw 'Use a clean dist directory to avoid including user data'}
 New-Item -ItemType Directory -Path $folder,"$root/联网设置","$root/用户数据" | Out-Null
+Copy-Item -LiteralPath "$source/VERSION" -Destination $root
+Copy-Item -LiteralPath "$source/deploy" -Destination $root -Recurse
 Copy-Item "$PSScriptRoot/*.cmd","$PSScriptRoot/使用说明.txt" -Destination $root
 foreach($name in '固定域名','隧道令牌','ngrok令牌'){New-Item -ItemType File -Path "$root/联网设置/$name.txt" | Out-Null}
 Copy-Item "$lib/trailpack/*.dll","$lib/trailpack/Trailpack.exe.config","$lib/trailpack/connector.tar.xz","$lib/trailpack/licenses" -Destination $folder -Recurse
@@ -32,4 +36,11 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $tmp="$folder/assets.$([guid]::NewGuid()).tmp"
 [IO.Compression.ZipFile]::CreateFromDirectory("$source/public",$tmp)
 [IO.File]::Move($tmp,"$folder/assets.zip",$true)
-[IO.Compression.ZipFile]::CreateFromDirectory($root,"$dist/Ridgefold-Windows-$version.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
+[IO.Compression.ZipFile]::CreateFromDirectory($root,"$dist/Ridgefold-Windows-x64.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
+
+$server=Join-Path $dist 'Ridgefold-Server'
+if(Test-Path $server){throw 'Use a clean server output directory'}
+New-Item -ItemType Directory $server|Out-Null
+Copy-Item -LiteralPath "$source/VERSION",$folder -Destination $server -Recurse
+[IO.Compression.ZipFile]::CreateFromDirectory($server,"$dist/Ridgefold-Server-Windows-x64.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
+Copy-Item -LiteralPath "$folder/assets.zip" -Destination "$dist/Ridgefold-Web.zip"

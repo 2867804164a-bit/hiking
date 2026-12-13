@@ -60,7 +60,7 @@ sealed class Request {
     public void Send(int code,string mime,byte[] body){
         if(sent)return;sent=true;var head=new StringBuilder("HTTP/1.1 ").Append(code).Append(code==200?" OK\r\n":" Error\r\n");
         Out["Content-Type"]=mime;Out["Connection"]="close";Out["Content-Length"]=body.Length.ToString(CultureInfo.InvariantCulture);Out["X-Content-Type-Options"]="nosniff";Out["Referrer-Policy"]="same-origin";
-        Out["Content-Security-Policy"]="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'";
+        Out["Content-Security-Policy"]="default-src 'self'; connect-src 'self' https://api.github.com/repos/2867804164a-bit/hiking/releases/latest; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'";
         foreach(var p in Out){if(p.Value.IndexOfAny(new[]{'\r','\n'})>=0)throw new InvalidDataException();head.Append(p.Key).Append(": ").Append(p.Value).Append("\r\n");}
         byte[] headers=Encoding.ASCII.GetBytes(head.Append("\r\n").ToString());output.Write(headers,0,headers.Length);if(Method!="HEAD")output.Write(body,0,body.Length);
     }

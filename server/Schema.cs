@@ -4,7 +4,28 @@ using System.Collections.Generic;
 
 static class Schema {
     const int Version = 4;
+    static int ReadVersion(Database db) {
+        var row=App.Json.Deserialize<Dictionary<string,int>>(db.Call("one","PRAGMA user_version","[]"));
+        return row["user_version"];
+    }
+    // SQLite's integrity_check can pass after an entire table has been lost.
+    // Check before business.js can silently recreate a missing table as empty.
+    static void VerifyLayout(Database db,int version) {
+        if(version<0 || version>Version) throw new Exception("数据库版本不兼容，请使用与用户库匹配的 Ridgefold 版本。");
+        if(version<4)return;
+        var required=new[]{
+            "users","sessions","posts","invites","saved_plans","book_state","registrations",
+            "expeditions","summit_profiles","summit_topics","summit_replies","summit_likes",
+            "summit_follows","summit_messages","summit_visible_topics"
+        };
+        foreach(string name in required){
+            string kind=name=="summit_visible_topics"?"view":"table";
+            if(db.Call("one","SELECT 1 FROM sqlite_master WHERE type=? AND name=?",App.Json.Serialize(new[]{kind,name}))=="null")
+                throw new Exception("数据库结构不完整，缺少 "+name+"。请先保留当前数据并核对完整备份。");
+        }
+    }
     public static void Verify(Database db) {
+        VerifyLayout(db,ReadVersion(db));
         if (db.Call("all","PRAGMA integrity_check","[]") != "[{\"integrity_check\":\"ok\"}]" ||
             db.Call("one","PRAGMA foreign_key_check","[]") != "null")
             throw new Exception("用户库的完整性或关联检查失败，请检查备份后重试。");
@@ -21,9 +42,8 @@ static class Schema {
         } finally { if(File.Exists(temp))File.Delete(temp); }
     }
     public static void Open(Database db,string folder,Action initialize) {
-        var row=App.Json.Deserialize<Dictionary<string,int>>(db.Call("one","PRAGMA user_version","[]"));
-        int version=row["user_version"];
-        if(version>Version) throw new Exception("此用户库由更新版本创建，请使用相应版本的山序。");
+        int version=ReadVersion(db);
+        VerifyLayout(db,version);
         if(version<Version && db.Call("one","SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1","[]")!="null"){
             Verify(db);
             string file=Snapshot(db,Path.Combine(folder,"升级备份"),"升级前");
