@@ -1,5 +1,7 @@
 # Ridgefold 安卓端 · 应用工程
 
+如首次打开出现 ngrok 访问提示，请先核对域名是否为 `composite-plausibly-system.ngrok-free.dev`，确认后选择 **Visit Site**。不要清除已有网站数据。
+
 [下载安卓签名 APK](https://github.com/2867804164a-bit/hiking/releases/latest/download/Ridgefold-Android.apk) · [下载安卓源码](https://github.com/2867804164a-bit/hiking/releases/latest/download/Ridgefold-Android-Source.zip)
 
 从 1.2.0 开始，正式 APK 使用固定签名。旧调试包的签名不同，无法覆盖安装。换版前请先同步账号、导出本地方案，并用网页确认数据可用。保留账号凭据。

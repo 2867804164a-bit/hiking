@@ -13,7 +13,6 @@ import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import org.json.JSONTokener;
 
 public final class MainActivity extends Activity {
@@ -97,7 +96,8 @@ public final class MainActivity extends Activity {
                 && origin.getEncodedAuthority().equals(url.getEncodedAuthority());
     }
     private void home() {
-        web.loadUrl(origin + "/?platform=android", Collections.singletonMap("ngrok-skip-browser-warning", "1"));
+        // Let the first visit establish the gateway cookie for all WebView subrequests.
+        web.loadUrl(origin + "/?platform=android");
     }
     private void failed() {
         if (isFinishing() || isDestroyed() || (retry != null && retry.isShowing())) return;

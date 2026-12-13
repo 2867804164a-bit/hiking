@@ -47,9 +47,8 @@ final class RidgefoldViewController: UIViewController, WKNavigationDelegate, WKU
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
     private func openHome() {
-        var request = URLRequest(url: home)
-        request.setValue("1", forHTTPHeaderField: "ngrok-skip-browser-warning")
-        web.load(request)
+        // A header on just the initial document leaves scripts and JSON behind the gateway.
+        web.load(URLRequest(url: home))
     }
 
     private func trusted(_ url: URL) -> Bool {
