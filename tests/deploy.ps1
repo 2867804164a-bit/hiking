@@ -34,6 +34,8 @@ $env:TRAILPACK_PUBLIC_ORIGIN='https://test.invalid'
 $env:TRAILPACK_DATA=$dir
 & "$runtime/Trailpack.exe" prepare $dir
 $hash=(Get-FileHash -LiteralPath $zip).Hash
+New-Item -ItemType Directory -Path "$dir/备份" -Force|Out-Null
+Set-Content -LiteralPath "$dir/备份/old.sqlite" 'unrelated existing file'
 try{ & $update -Root $root -Mode Test -Archive $zip -Sha256 ('0'*64);throw 'Bad checksum accepted' }
 catch{if($_.Exception.Message -notmatch '包校验失败'){throw}}
 & $update -Root $root -Mode Test -Archive $zip -Sha256 $hash

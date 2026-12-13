@@ -106,13 +106,17 @@ function Invoke-Database([string]$binary,[string]$folder,[string[]]$arguments) {
     } finally { $env:TRAILPACK_DATA=$prior }
 }
 function Save-Snapshot {
-    $line=@(Invoke-Database $app $data @('data','backup'))[-1]
-    $dir=[IO.Path]::GetFullPath("$data/备份")
-    $pos=$line.IndexOf($dir,[StringComparison]::OrdinalIgnoreCase)
-    if($pos -lt 0){throw '无法识别数据库备份'}
-    $path=$line.Substring($pos)
-    if([IO.Path]::GetDirectoryName($path) -ne $dir -or !(Test-Path -LiteralPath $path -PathType Leaf)){throw '数据库快照缺失'}
-    $path
+    # The maintenance CLI may print a short Windows path (RUNNER~1) or a
+    # localized path. Only trust a newly created snapshot in our own folder.
+    $dir=Join-Path $data '备份'
+    [IO.Directory]::CreateDirectory($dir) | Out-Null
+    $before=@(Get-ChildItem -LiteralPath $dir -File -Filter '*.sqlite' | ForEach-Object Name)
+    Invoke-Database $app $data @('data','backup') | Out-Null
+    $created=@(Get-ChildItem -LiteralPath $dir -File -Filter '*.sqlite' | Where-Object {
+        $_.Name -notin $before -and $_.Length -gt 0 -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+    })
+    if($created.Count -ne 1){throw '未能唯一识别本次数据库快照，请检查备份目录'}
+    $created[0].FullName
 }
 function Test-Migration([string]$binary,[string]$slot) {
     $copy="$slot/预演"
